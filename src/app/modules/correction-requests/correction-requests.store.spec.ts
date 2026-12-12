@@ -62,17 +62,15 @@ describe('CorrectionRequestsStore', () => {
       list: vi.fn<CorrectionRequestRepository['list']>().mockResolvedValue([request]),
       listMine: vi.fn<CorrectionRequestRepository['listMine']>().mockResolvedValue([request]),
       countPending: vi.fn<CorrectionRequestRepository['countPending']>().mockResolvedValue(1),
-      countMineUnread: vi
-        .fn<CorrectionRequestRepository['countMineUnread']>()
-        .mockResolvedValue(0),
+      countMineUnread: vi.fn<CorrectionRequestRepository['countMineUnread']>().mockResolvedValue(0),
       markMineRead: vi.fn<CorrectionRequestRepository['markMineRead']>().mockResolvedValue(0),
-      subscribe: vi.fn<CorrectionRequestRepository['subscribe']>().mockImplementation(
-        (_subscription, onChange, onStatus) => {
+      subscribe: vi
+        .fn<CorrectionRequestRepository['subscribe']>()
+        .mockImplementation((_subscription, onChange, onStatus) => {
           emitChange = onChange;
           emitStatus = onStatus ?? vi.fn();
           return unsubscribe;
-        },
-      ),
+        }),
       create: vi.fn<CorrectionRequestRepository['create']>().mockResolvedValue({
         requestId: 'request-1',
         requestType: 'void_payment',
@@ -246,5 +244,103 @@ describe('CorrectionRequestsStore', () => {
       false,
     );
     expect(store.error()).toBe('Solicitud ya procesada');
+  });
+
+  it('deduplicates concurrent notification reconciliations and skips rapid visibility polling while Realtime is connected', async () => {
+    vi.useFakeTimers();
+    try {
+      await store.initializeNotifications('collector-1', 'collector');
+      emitStatus('SUBSCRIBED');
+      await vi.waitFor(() => expect(store.realtimeConnected()).toBe(true));
+      repository.listMine.mockClear();
+      repository.countMineUnread.mockClear();
+
+      // Within the 30s cooldown while Realtime is SUBSCRIBED, visibility polling is skipped.
+      await store.reconcileNotificationsOnVisibility();
+      expect(repository.listMine).not.toHaveBeenCalled();
+      expect(repository.countMineUnread).not.toHaveBeenCalled();
+
+      // After 30s, visibility polling reconciles again and shares a single in-flight run.
+      await vi.advanceTimersByTimeAsync(30_000);
+      await Promise.all([
+        store.reconcileNotificationsOnVisibility(),
+        store.reconcileNotifications(),
+      ]);
+      expect(repository.listMine).toHaveBeenCalledOnce();
+      expect(repository.countMineUnread).toHaveBeenCalledOnce();
+
+      // If Realtime disconnects, visibility polling runs immediately even within 30s.
+      repository.listMine.mockClear();
+      repository.countMineUnread.mockClear();
+      emitStatus('CHANNEL_ERROR');
+      await store.reconcileNotificationsOnVisibility();
+      expect(repository.listMine).toHaveBeenCalledOnce();
+      expect(repository.countMineUnread).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('queues a fresh reconciliation when Realtime reconnects while a stale poll is still in flight', async () => {
+    vi.useFakeTimers();
+    try {
+      repository.listMine.mockResolvedValue([]);
+      repository.countMineUnread.mockResolvedValue(0);
+      await store.initializeNotifications('collector-1', 'collector');
+      emitStatus('SUBSCRIBED');
+      await vi.waitFor(() => expect(store.realtimeConnected()).toBe(true));
+
+      await vi.advanceTimersByTimeAsync(31_000);
+      let resolveStaleMine!: (rows: CorrectionRequest[]) => void;
+      repository.listMine.mockImplementationOnce(
+        () => new Promise<CorrectionRequest[]>((resolve) => (resolveStaleMine = resolve)),
+      );
+      repository.countMineUnread.mockResolvedValueOnce(0);
+
+      // Start an older poll before disconnect/reconnect.
+      const pendingVisibilityPoll = store.reconcileNotificationsOnVisibility();
+
+      // Realtime drops, a response is persisted on the server, and Realtime reconnects while old poll is pending.
+      emitStatus('CHANNEL_ERROR');
+      const resolvedRequest: CorrectionRequest = { ...request, status: 'resolved' };
+      repository.listMine.mockResolvedValueOnce([resolvedRequest]);
+      repository.countMineUnread.mockResolvedValueOnce(1);
+      emitStatus('SUBSCRIBED');
+
+      // Complete the older snapshot; store must run the queued post-reconnect snapshot instead of caching 0.
+      resolveStaleMine([]);
+      await pendingVisibilityPoll;
+      await store.reconcileNotificationsOnVisibility();
+
+      expect(store.unreadCount()).toBe(1);
+      expect(store.myRequests()).toEqual([resolvedRequest]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('queues a fresh reconciliation when CHANNEL_ERROR -> SUBSCRIBED occurs during the initial sync poll', async () => {
+    let resolveInitialMine!: (rows: CorrectionRequest[]) => void;
+    repository.listMine.mockImplementationOnce(
+      () => new Promise<CorrectionRequest[]>((resolve) => (resolveInitialMine = resolve)),
+    );
+    repository.countMineUnread.mockResolvedValueOnce(0);
+
+    const initPromise = store.initializeNotifications('collector-1', 'collector');
+
+    // Realtime drops and reconnects while the very first sync poll is still pending.
+    emitStatus('CHANNEL_ERROR');
+    const resolvedRequest: CorrectionRequest = { ...request, status: 'resolved' };
+    repository.listMine.mockResolvedValueOnce([resolvedRequest]);
+    repository.countMineUnread.mockResolvedValueOnce(1);
+    emitStatus('SUBSCRIBED');
+
+    resolveInitialMine([]);
+    await initPromise;
+
+    expect(repository.listMine).toHaveBeenCalledTimes(2);
+    expect(store.realtimeConnected()).toBe(true);
+    expect(store.unreadCount()).toBe(1);
+    expect(store.myRequests()).toEqual([resolvedRequest]);
   });
 });

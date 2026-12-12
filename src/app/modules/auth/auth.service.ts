@@ -23,6 +23,7 @@ export class AuthService {
   private accessTimer: ReturnType<typeof setTimeout> | null = null;
   private accessCheck: Promise<boolean> | null = null;
   private accessVerifiedUntil = 0;
+  private accessClosesAtMs: number | null = null;
   private initialization: Promise<void> | null = null;
   private authGeneration = 0;
   private signOutGeneration = 0;
@@ -54,8 +55,9 @@ export class AuthService {
   private readonly refreshWhenVisible = (): void => {
     if (this.document.visibilityState !== 'visible' || !this.isCollector()) return;
 
-    void this.ensureCurrentAccess(true).then((allowed) => {
-      if (!allowed) void this.navigateToAccessClosedLogin();
+    const closingReached = this.accessClosesAtMs !== null && Date.now() >= this.accessClosesAtMs;
+    void this.ensureCurrentAccess(closingReached).then((allowed) => {
+      if (!allowed) void this.navigateToLoginAfterAccessDenial();
     });
   };
 
@@ -87,7 +89,10 @@ export class AuthService {
   async login(dni: string, pin: string): Promise<Profile> {
     const signOutGeneration = this.signOutGeneration;
     const profile = await this.authRepo.login(dni, pin);
-    if (signOutGeneration === this.signOutGeneration) this.saveUser(profile);
+    if (signOutGeneration === this.signOutGeneration) {
+      this.initialization ??= Promise.resolve();
+      this.saveUser(profile);
+    }
 
     if (profile.role === 'collector' && !(await this.ensureCurrentAccess(true))) {
       if (this._collectorAccessClosed()) {
@@ -161,14 +166,33 @@ export class AuthService {
         return false;
       }
 
+      const now = Date.now();
       this._collectorAccessClosed.set(false);
-      this.accessVerifiedUntil = Date.now() + Math.min(delay, ACCESS_CHECK_CACHE_MS);
+      this.accessClosesAtMs = now + delay;
+      this.accessVerifiedUntil = now + Math.min(delay, ACCESS_CHECK_CACHE_MS);
       this.scheduleAccessCheck(delay);
       return true;
-    } catch {
-      // Fail closed in the client too. PostgreSQL remains the authoritative
-      // boundary, but a collector must not keep a stale operational screen.
-      this._collectorAccessClosed.set(false);
+    } catch (error) {
+      const now = Date.now();
+      if (
+        this.isTransientError(error) &&
+        this.isAuthenticated() &&
+        this.isCollector() &&
+        this.accessClosesAtMs !== null &&
+        now < this.accessClosesAtMs
+      ) {
+        // PostgreSQL enforces collector hours on every RPC/table query; retain an already
+        // verified session across transient 4G drops while keeping the closing timer armed.
+        this._collectorAccessClosed.set(false);
+        this.scheduleAccessCheck(this.accessClosesAtMs - now);
+        return true;
+      }
+
+      const closedAtDeadline =
+        this.isTransientError(error) &&
+        this.accessClosesAtMs !== null &&
+        now >= this.accessClosesAtMs;
+      this._collectorAccessClosed.set(closedAtDeadline);
       await this.clearSession();
       return false;
     }
@@ -178,7 +202,7 @@ export class AuthService {
     this.clearAccessTimer();
     this.accessTimer = setTimeout(() => {
       void this.ensureCurrentAccess(true).then((allowed) => {
-        if (!allowed) void this.navigateToAccessClosedLogin();
+        if (!allowed) void this.navigateToLoginAfterAccessDenial();
       });
     }, delay);
   }
@@ -192,6 +216,7 @@ export class AuthService {
   private clearAccessMonitoring(): void {
     this.clearAccessTimer();
     this.accessVerifiedUntil = 0;
+    this.accessClosesAtMs = null;
   }
 
   private async clearSession(): Promise<void> {
@@ -206,8 +231,11 @@ export class AuthService {
     }
   }
 
-  private async navigateToAccessClosedLogin(): Promise<void> {
-    await this.router.navigate(['/login'], { queryParams: { accessClosed: '1' } });
+  private async navigateToLoginAfterAccessDenial(): Promise<void> {
+    await this.router.navigate(
+      ['/login'],
+      this._collectorAccessClosed() ? { queryParams: { accessClosed: '1' } } : undefined,
+    );
   }
 
   private handleAuthStateChange(event: AuthStateEvent, sessionUserId: string | null): void {
@@ -223,7 +251,7 @@ export class AuthService {
     if (this._currentUser()?.id !== sessionUserId) this.saveUser(null);
     this.eventReconciliation = new Promise<void>((resolve) => {
       queueMicrotask(() => {
-        void this.reconcileUser(generation).then(resolve);
+        void this.reconcileUser(generation, sessionUserId).then(resolve);
       });
     });
   }
@@ -238,18 +266,38 @@ export class AuthService {
     } while (reconciliation !== this.eventReconciliation);
   }
 
-  private async reconcileUser(generation: number): Promise<void> {
-    let verified: Profile | null;
+  private async reconcileUser(
+    generation: number,
+    expectedUserId: string | null = null,
+  ): Promise<void> {
+    const previousUser = this._currentUser();
     try {
       const profile = await this.authRepo.currentUser();
-      verified = profile?.active ? profile : null;
-    } catch {
-      verified = null;
-    }
+      const verified = profile?.active ? profile : null;
+      if (generation !== this.authGeneration) return;
+      this.saveUser(verified);
+      if (verified) this.profileVerifiedSubject.next(verified);
+    } catch (error) {
+      if (generation !== this.authGeneration) return;
+      const canRetainVerifiedSession =
+        this.isTransientError(error) &&
+        previousUser !== null &&
+        expectedUserId !== null &&
+        previousUser.id === expectedUserId &&
+        (previousUser.role !== 'collector' ||
+          (this.accessClosesAtMs !== null && Date.now() < this.accessClosesAtMs));
 
-    if (generation !== this.authGeneration) return;
-    this.saveUser(verified);
-    if (verified) this.profileVerifiedSubject.next(verified);
+      if (!canRetainVerifiedSession) {
+        this.saveUser(null);
+      }
+    }
+  }
+
+  private isTransientError(error: unknown): boolean {
+    return (
+      error instanceof AppError &&
+      (error.code === 'NETWORK' || error.code === 'SUPABASE_CONNECTION')
+    );
   }
 
   private removeStoredProfile(): void {

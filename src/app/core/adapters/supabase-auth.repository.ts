@@ -11,17 +11,72 @@ interface LoginFunctionResponse {
   session: { access_token: string; refresh_token: string };
 }
 
+const TRANSIENT_SQLSTATES = new Set([
+  '57014',
+  '57P01',
+  '57P02',
+  '57P03',
+  '08000',
+  '08001',
+  '08003',
+  '08006',
+  '53300',
+  'PGRST000',
+  'PGRST001',
+  'PGRST002',
+]);
+
+function classifyTransportError(error: unknown): 'NETWORK' | 'SUPABASE_CONNECTION' | null {
+  if (error == null || typeof error !== 'object') return null;
+
+  const candidate = error as {
+    name?: unknown;
+    code?: unknown;
+    status?: unknown;
+    message?: unknown;
+  };
+
+  if (candidate.name === 'AuthRetryableFetchError' || candidate.status === 0) {
+    return 'NETWORK';
+  }
+
+  if (typeof candidate.status === 'number' && candidate.status >= 500) {
+    return 'SUPABASE_CONNECTION';
+  }
+
+  if (typeof candidate.code === 'string' && TRANSIENT_SQLSTATES.has(candidate.code)) {
+    return 'SUPABASE_CONNECTION';
+  }
+
+  if (typeof candidate.message === 'string') {
+    const normalized = candidate.message.toLowerCase();
+    if (
+      normalized.includes('failed to fetch') ||
+      normalized.includes('load failed') ||
+      normalized.includes('networkerror') ||
+      normalized.includes('fetch failed') ||
+      normalized.includes('network request failed')
+    ) {
+      return 'NETWORK';
+    }
+    if (normalized.includes('statement timeout')) {
+      return 'SUPABASE_CONNECTION';
+    }
+  }
+
+  return null;
+}
+
 @Service({
-  autoProvided: false
+  autoProvided: false,
 })
 export class SupabaseAuthRepository implements AuthRepository {
   private readonly supabase = inject(SUPABASE) as SupabaseClient<Database>;
 
   async login(dni: string, pin: string): Promise<Profile> {
-    const { data, error } = await this.supabase.functions.invoke<LoginFunctionResponse>(
-      'login',
-      { body: { dni, pin } },
-    );
+    const { data, error } = await this.supabase.functions.invoke<LoginFunctionResponse>('login', {
+      body: { dni, pin },
+    });
 
     if (error || !data?.session || !data.user) {
       throw await this.functionError(error, 'DNI o PIN incorrecto.', 'AUTH_INVALID_CREDENTIALS');
@@ -46,9 +101,20 @@ export class SupabaseAuthRepository implements AuthRepository {
     return profile;
   }
 
-  
   async currentUser(): Promise<Profile | null> {
-    const { data: { user } } = await this.supabase.auth.getUser();
+    const {
+      data: { user },
+      error,
+    } = await this.supabase.auth.getUser();
+
+    if (error) {
+      const transportCode = classifyTransportError(error);
+      if (transportCode) {
+        throw new AppError(transportCode, 'No se pudo verificar la sesión actual.', error);
+      }
+      return null;
+    }
+
     if (!user) {
       return null;
     }
@@ -58,7 +124,9 @@ export class SupabaseAuthRepository implements AuthRepository {
   subscribeToAuthStateChanges(
     listener: (event: AuthStateEvent, sessionUserId: string | null) => void,
   ): () => void {
-    const { data: { subscription } } = this.supabase.auth.onAuthStateChange((event, session) => {
+    const {
+      data: { subscription },
+    } = this.supabase.auth.onAuthStateChange((event, session) => {
       if (
         event === 'INITIAL_SESSION' ||
         event === 'SIGNED_IN' ||
@@ -78,8 +146,9 @@ export class SupabaseAuthRepository implements AuthRepository {
     const row = data?.[0];
 
     if (error || !row) {
+      const transportCode = classifyTransportError(error);
       throw new AppError(
-        'AUTH_UNAUTHORIZED',
+        transportCode ?? 'AUTH_UNAUTHORIZED',
         'No se pudo verificar el horario de acceso.',
         error,
       );
@@ -109,7 +178,6 @@ export class SupabaseAuthRepository implements AuthRepository {
     }
   }
 
-
   async logout(): Promise<void> {
     const { error } = await this.supabase.auth.signOut();
     if (error) {
@@ -117,16 +185,20 @@ export class SupabaseAuthRepository implements AuthRepository {
     }
   }
 
-
   private async fetchProfile(userId: string): Promise<Profile> {
     const { data, error } = await this.supabase
-      .from("profiles")
-      .select("id,dni,full_name,role,active,must_change_pin")
-      .eq("id", userId)
-      .single()
+      .from('profiles')
+      .select('id,dni,full_name,role,active,must_change_pin')
+      .eq('id', userId)
+      .single();
 
     if (error || !data) {
-      throw new AppError('SUPABASE_RLS', 'No se pudo cargar el perfil del usuario', error);
+      const transportCode = classifyTransportError(error);
+      throw new AppError(
+        transportCode ?? 'SUPABASE_RLS',
+        'No se pudo cargar el perfil del usuario',
+        error,
+      );
     }
 
     return {
@@ -137,9 +209,7 @@ export class SupabaseAuthRepository implements AuthRepository {
       active: data.active,
       mustChangePin: data.must_change_pin,
     };
-
   }
-
 
   private async functionError(
     error: unknown,
@@ -164,5 +234,4 @@ export class SupabaseAuthRepository implements AuthRepository {
 
     return new AppError(code, message, error);
   }
-
 }

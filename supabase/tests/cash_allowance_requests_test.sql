@@ -37,7 +37,7 @@ values
 select ok(
   not has_function_privilege(
     'anon',
-    'public.request_cash_allowance(date,numeric,text)',
+    'public.request_cash_allowance(date,numeric,text,uuid)',
     'EXECUTE'
   ),
   'Anonymous callers cannot request allowances'
@@ -46,7 +46,7 @@ select ok(
 select ok(
   has_function_privilege(
     'authenticated',
-    'public.request_cash_allowance(date,numeric,text)',
+    'public.request_cash_allowance(date,numeric,text,uuid)',
     'EXECUTE'
   ),
   'Authenticated callers may request allowances subject to role checks'

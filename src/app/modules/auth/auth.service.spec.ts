@@ -1,7 +1,12 @@
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
+import { AppError } from '../../core/errors/app-error';
 import { AccessStatus, Profile } from '../../core/models/profile.model';
-import { AUTH_REPOSITORY, AuthRepository, AuthStateEvent } from '../../core/repositories/auth.repository';
+import {
+  AUTH_REPOSITORY,
+  AuthRepository,
+  AuthStateEvent,
+} from '../../core/repositories/auth.repository';
 import { AuthService } from './auth.service';
 
 describe('AuthService collector access monitoring', () => {
@@ -27,8 +32,7 @@ describe('AuthService collector access monitoring', () => {
   };
   let navigate: ReturnType<typeof vi.fn>;
   let authStateListener:
-    | ((event: AuthStateEvent, sessionUserId: string | null) => void)
-    | undefined;
+    ((event: AuthStateEvent, sessionUserId: string | null) => void) | undefined;
   let unsubscribeAuthState: () => void;
 
   beforeEach(() => {
@@ -47,10 +51,12 @@ describe('AuthService collector access monitoring', () => {
     repository = {
       login: vi.fn<AuthRepository['login']>(),
       currentUser: vi.fn<AuthRepository['currentUser']>(),
-      subscribeToAuthStateChanges: vi.fn<AuthRepository['subscribeToAuthStateChanges']>((listener) => {
-        authStateListener = listener;
-        return () => undefined;
-      }),
+      subscribeToAuthStateChanges: vi.fn<AuthRepository['subscribeToAuthStateChanges']>(
+        (listener) => {
+          authStateListener = listener;
+          return () => undefined;
+        },
+      ),
       currentAccessStatus: vi.fn<AuthRepository['currentAccessStatus']>(),
       changePin: vi.fn<AuthRepository['changePin']>(),
       logout: vi.fn<AuthRepository['logout']>().mockResolvedValue(undefined),
@@ -113,7 +119,11 @@ describe('AuthService collector access monitoring', () => {
     TestBed.resetTestingModule();
     repository.currentUser.mockRejectedValue(new Error('offline'));
     TestBed.configureTestingModule({
-      providers: [AuthService, { provide: AUTH_REPOSITORY, useValue: repository }, { provide: Router, useValue: { navigate } }],
+      providers: [
+        AuthService,
+        { provide: AUTH_REPOSITORY, useValue: repository },
+        { provide: Router, useValue: { navigate } },
+      ],
     });
     const failedService = TestBed.inject(AuthService);
     await failedService.initialize();
@@ -136,7 +146,9 @@ describe('AuthService collector access monitoring', () => {
     expect(service.isAdmin()).toBe(true);
 
     let resolveCurrentUser!: (profile: Profile | null) => void;
-    repository.currentUser.mockReturnValue(new Promise((resolve) => (resolveCurrentUser = resolve)));
+    repository.currentUser.mockReturnValue(
+      new Promise((resolve) => (resolveCurrentUser = resolve)),
+    );
     authStateListener?.('SIGNED_IN', collector.id);
     const readiness = service.initialize();
     let readinessResolved = false;
@@ -156,7 +168,9 @@ describe('AuthService collector access monitoring', () => {
 
   it('clears the user immediately on sign-out and ignores a stale profile response', async () => {
     let resolveCurrentUser!: (profile: Profile | null) => void;
-    repository.currentUser.mockReturnValue(new Promise((resolve) => (resolveCurrentUser = resolve)));
+    repository.currentUser.mockReturnValue(
+      new Promise((resolve) => (resolveCurrentUser = resolve)),
+    );
     const service = TestBed.inject(AuthService);
     const initialization = service.initialize();
 
@@ -169,7 +183,8 @@ describe('AuthService collector access monitoring', () => {
   });
 
   it.each(['INITIAL_SESSION', 'SIGNED_IN', 'TOKEN_REFRESHED', 'USER_UPDATED'] as const)(
-    'reconciles a trusted profile after %s', async (event) => {
+    'reconciles a trusted profile after %s',
+    async (event) => {
       const service = TestBed.inject(AuthService);
       await service.initialize();
       repository.currentUser.mockResolvedValue(admin);
@@ -186,7 +201,9 @@ describe('AuthService collector access monitoring', () => {
     await service.initialize();
 
     let resolveCurrentUser!: (profile: Profile | null) => void;
-    repository.currentUser.mockReturnValue(new Promise((resolve) => (resolveCurrentUser = resolve)));
+    repository.currentUser.mockReturnValue(
+      new Promise((resolve) => (resolveCurrentUser = resolve)),
+    );
     // supabase-js re-emits SIGNED_IN for the same session whenever the tab becomes visible.
     authStateListener?.('SIGNED_IN', admin.id);
     const readiness = service.initialize();
@@ -259,6 +276,134 @@ describe('AuthService collector access monitoring', () => {
     expect(navigate).toHaveBeenCalledWith(['/login'], {
       queryParams: { accessClosed: '1' },
     });
+  });
+
+  it('survives a transient 4G failure on tab visibility during an open collector window without false off-hours logout', async () => {
+    const daytimeStatus: AccessStatus = {
+      allowed: true,
+      role: 'collector',
+      serverNow: '2026-11-05T11:00:00-05:00',
+      opensAt: '2026-11-05T07:00:00-05:00',
+      closesAt: '2026-11-05T11:01:00-05:00',
+    };
+    repository.login.mockResolvedValue(collector);
+    repository.currentAccessStatus
+      .mockResolvedValueOnce(daytimeStatus)
+      .mockRejectedValueOnce(new AppError('NETWORK', 'Failed to fetch'))
+      .mockResolvedValueOnce({ ...daytimeStatus, allowed: false });
+    repository.currentUser.mockRejectedValueOnce(new AppError('NETWORK', 'Failed to fetch'));
+    const service = TestBed.inject(AuthService);
+
+    await service.login(collector.dni, '123456');
+    await vi.advanceTimersByTimeAsync(10_000);
+
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      value: 'visible',
+    });
+    document.dispatchEvent(new Event('visibilitychange'));
+    authStateListener?.('SIGNED_IN', collector.id);
+    await service.initialize();
+    await flushMicrotasks();
+
+    expect(service.isAuthenticated()).toBe(true);
+    expect(service.collectorAccessClosed()).toBe(false);
+    expect(repository.logout).not.toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
+
+    // Closing timer stays armed for the remaining 50s and logs out when 11:01 arrives.
+    await vi.advanceTimersByTimeAsync(50_000);
+
+    expect(service.isAuthenticated()).toBe(false);
+    expect(service.collectorAccessClosed()).toBe(true);
+    expect(repository.logout).toHaveBeenCalledOnce();
+    expect(navigate).toHaveBeenCalledWith(['/login'], {
+      queryParams: { accessClosed: '1' },
+    });
+  });
+
+  it('still fails closed at closing time even when the device is offline', async () => {
+    repository.login.mockResolvedValue(collector);
+    repository.currentAccessStatus
+      .mockResolvedValueOnce(openStatus)
+      .mockRejectedValueOnce(new AppError('NETWORK', 'Offline at closing time'));
+    const service = TestBed.inject(AuthService);
+
+    await service.login(collector.dni, '123456');
+    await vi.advanceTimersByTimeAsync(1_000);
+
+    expect(service.isAuthenticated()).toBe(false);
+    expect(service.collectorAccessClosed()).toBe(true);
+    expect(repository.logout).toHaveBeenCalledOnce();
+    expect(navigate).toHaveBeenCalledWith(['/login'], {
+      queryParams: { accessClosed: '1' },
+    });
+  });
+
+  it('redirects without accessClosed=1 when an authoritative denial occurs at or after closesAt', async () => {
+    repository.login.mockResolvedValue(collector);
+    repository.currentAccessStatus
+      .mockResolvedValueOnce(openStatus)
+      .mockRejectedValueOnce(new AppError('AUTH_UNAUTHORIZED', 'Credenciales revocadas'));
+    const service = TestBed.inject(AuthService);
+
+    await service.login(collector.dni, '123456');
+    await vi.advanceTimersByTimeAsync(1_000);
+
+    expect(service.isAuthenticated()).toBe(false);
+    expect(service.collectorAccessClosed()).toBe(false);
+    expect(repository.logout).toHaveBeenCalledOnce();
+    expect(navigate).toHaveBeenCalledWith(['/login'], undefined);
+  });
+
+  it('redirects without accessClosed=1 when currentAccessStatus fails with an authoritative revocation', async () => {
+    const daytimeStatus: AccessStatus = {
+      ...openStatus,
+      serverNow: '2026-11-05T11:00:00-05:00',
+      closesAt: '2026-11-05T20:00:00-05:00',
+    };
+    repository.login.mockResolvedValue(collector);
+    repository.currentAccessStatus
+      .mockResolvedValueOnce(daytimeStatus)
+      .mockRejectedValueOnce(new AppError('AUTH_UNAUTHORIZED', 'Credenciales revocadas'));
+    const service = TestBed.inject(AuthService);
+
+    await service.login(collector.dni, '123456');
+    await vi.advanceTimersByTimeAsync(10_000);
+
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      value: 'visible',
+    });
+    document.dispatchEvent(new Event('visibilitychange'));
+    await flushMicrotasks();
+
+    expect(service.isAuthenticated()).toBe(false);
+    expect(service.collectorAccessClosed()).toBe(false);
+    expect(repository.logout).toHaveBeenCalledOnce();
+    expect(navigate).toHaveBeenCalledWith(['/login'], undefined);
+  });
+
+  it('reuses the access-status cache on rapid visibility switches before closing time', async () => {
+    const daytimeStatus: AccessStatus = {
+      ...openStatus,
+      serverNow: '2026-11-05T11:00:00-05:00',
+      closesAt: '2026-11-05T20:00:00-05:00',
+    };
+    repository.login.mockResolvedValue(collector);
+    repository.currentAccessStatus.mockResolvedValue(daytimeStatus);
+    const service = TestBed.inject(AuthService);
+
+    await service.login(collector.dni, '123456');
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      value: 'visible',
+    });
+    document.dispatchEvent(new Event('visibilitychange'));
+    await flushMicrotasks();
+
+    expect(repository.currentAccessStatus).toHaveBeenCalledOnce();
+    expect(service.isAuthenticated()).toBe(true);
   });
 });
 

@@ -244,4 +244,37 @@ describe('AccessControlService', () => {
     expect(service.permissions()).toEqual([]);
     expect(service.can('dashboard.view')).toBe(false);
   });
+
+  it('shares an in-flight visibility reload with profileVerified$ while still honoring a later verification after completion', async () => {
+    await service.ensureLoaded();
+    expect(getCurrentContext).toHaveBeenCalledOnce();
+
+    // 1) Overlapping in-flight reload: visibilitychange starts a reload and profileVerified$ arrives while still loading.
+    let resolveInFlight!: (value: AccessContext) => void;
+    getCurrentContext.mockImplementationOnce(
+      () => new Promise<AccessContext>((resolve) => (resolveInFlight = resolve)),
+    );
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      value: 'visible',
+    });
+    document.dispatchEvent(new Event('visibilitychange'));
+    TestBed.tick();
+    await vi.waitFor(() => expect(getCurrentContext).toHaveBeenCalledTimes(2));
+
+    profileVerified.next(profile());
+    TestBed.tick();
+    resolveInFlight(context({ permissions: ['dashboard.view', 'clients.view'] }));
+    await vi.waitFor(() => expect(service.loading()).toBe(false));
+    expect(getCurrentContext).toHaveBeenCalledTimes(2);
+    expect(service.can('clients.view')).toBe(true);
+
+    // 2) Later verification after completion: permission is revoked and profileVerified$ arrives ~1s later.
+    getCurrentContext.mockResolvedValue(context({ permissions: ['dashboard.view'] }));
+    profileVerified.next(profile());
+    TestBed.tick();
+
+    await vi.waitFor(() => expect(service.can('clients.view')).toBe(false));
+    expect(getCurrentContext).toHaveBeenCalledTimes(3);
+  });
 });
