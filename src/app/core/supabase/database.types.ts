@@ -12,6 +12,7 @@ export type Database = {
           created_at: string;
           id: string;
           notes: string | null;
+          operation_id: string | null;
           rejection_reason: string | null;
           requested_by: string;
           reviewed_at: string | null;
@@ -27,6 +28,7 @@ export type Database = {
           created_at?: string;
           id?: string;
           notes?: string | null;
+          operation_id?: string | null;
           rejection_reason?: string | null;
           requested_by: string;
           reviewed_at?: string | null;
@@ -42,6 +44,7 @@ export type Database = {
           created_at?: string;
           id?: string;
           notes?: string | null;
+          operation_id?: string | null;
           rejection_reason?: string | null;
           requested_by?: string;
           reviewed_at?: string | null;
@@ -163,6 +166,7 @@ export type Database = {
           created_at: string;
           description: string | null;
           id: string;
+          operation_id: string | null;
           rejection_reason: string | null;
           requested_by: string;
           reviewed_at: string | null;
@@ -179,6 +183,7 @@ export type Database = {
           created_at?: string;
           description?: string | null;
           id?: string;
+          operation_id?: string | null;
           rejection_reason?: string | null;
           requested_by: string;
           reviewed_at?: string | null;
@@ -195,6 +200,7 @@ export type Database = {
           created_at?: string;
           description?: string | null;
           id?: string;
+          operation_id?: string | null;
           rejection_reason?: string | null;
           requested_by?: string;
           reviewed_at?: string | null;
@@ -1591,7 +1597,12 @@ export type Database = {
         }[];
       };
       request_cash_allowance: {
-        Args: { p_amount: number; p_business_date: string; p_notes?: string };
+        Args: {
+          p_amount: number;
+          p_business_date: string;
+          p_notes?: string;
+          p_operation_id?: string;
+        };
         Returns: {
           amount: number;
           business_date: string;
@@ -1608,6 +1619,7 @@ export type Database = {
           p_category: Database['public']['Enums']['cash_expense_category'];
           p_collector_id?: string;
           p_description?: string;
+          p_operation_id?: string;
         };
         Returns: {
           amount: number;

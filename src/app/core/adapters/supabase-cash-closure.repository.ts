@@ -92,6 +92,7 @@ export class SupabaseCashClosureRepository implements CashClosureRepository {
       p_business_date: input.businessDate,
       p_amount: input.amount,
       p_notes: input.notes.trim() || undefined,
+      ...(input.operationId ? { p_operation_id: input.operationId } : {}),
     });
 
     if (error) {
@@ -138,6 +139,7 @@ export class SupabaseCashClosureRepository implements CashClosureRepository {
       p_amount: input.amount,
       p_description: input.description.trim() || undefined,
       p_collector_id: input.collectorId,
+      ...(input.operationId ? { p_operation_id: input.operationId } : {}),
     });
 
     if (error) {
@@ -488,6 +490,13 @@ export class SupabaseCashClosureRepository implements CashClosureRepository {
         error,
       );
     }
+    if (message.includes('Operation id was already used for a different allowance request')) {
+      return new AppError(
+        'VALIDATION',
+        'Este intento ya registró otra solicitud de viático. Cerrá el formulario y volvé a abrirlo.',
+        error,
+      );
+    }
     if (message.includes('Cannot request an allowance once the cash closure has been validated')) {
       return new AppError(
         'VALIDATION',
@@ -560,6 +569,13 @@ export class SupabaseCashClosureRepository implements CashClosureRepository {
     }
     if (message.includes('Future expenses are not allowed')) {
       return new AppError('VALIDATION', 'No se puede registrar un gasto con fecha futura.', error);
+    }
+    if (message.includes('Operation id was already used for a different expense')) {
+      return new AppError(
+        'VALIDATION',
+        'Este intento ya registró otro gasto. Cerrá el formulario y volvé a abrirlo.',
+        error,
+      );
     }
     if (message.includes('Cannot request an expense once the cash closure has been validated')) {
       return new AppError(

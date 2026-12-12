@@ -494,4 +494,102 @@ describe('SupabaseCashClosureRepository', () => {
       message: 'Solo un administrador o supervisor puede validar el cierre.',
     });
   });
+
+  it('forwards p_operation_id for expense and allowance requests and translates operation-id reuse errors', async () => {
+    rpc.mockResolvedValueOnce({
+      data: [
+        {
+          expense_id: 'expense-op-1',
+          collector_id: 'collector-1',
+          business_date: '2026-10-25',
+          category: 'fuel',
+          amount: 20,
+          status: 'pending',
+        },
+      ],
+      error: null,
+    });
+
+    await repository.requestExpense({
+      businessDate: '2026-10-25',
+      category: 'fuel',
+      amount: 20,
+      description: 'Gasolina',
+      operationId: 'op-expense-1',
+    });
+
+    expect(rpc).toHaveBeenCalledWith('request_cash_expense', {
+      p_business_date: '2026-10-25',
+      p_category: 'fuel',
+      p_amount: 20,
+      p_description: 'Gasolina',
+      p_collector_id: undefined,
+      p_operation_id: 'op-expense-1',
+    });
+
+    rpc.mockResolvedValueOnce({
+      data: [
+        {
+          request_id: 'allowance-op-1',
+          collector_id: 'collector-1',
+          business_date: '2026-10-25',
+          amount: 30,
+          status: 'pending',
+          created_at: '2026-10-25T08:00:00Z',
+        },
+      ],
+      error: null,
+    });
+
+    await repository.requestAllowance({
+      businessDate: '2026-10-25',
+      amount: 30,
+      notes: 'Viatico',
+      operationId: 'op-allowance-1',
+    });
+
+    expect(rpc).toHaveBeenCalledWith('request_cash_allowance', {
+      p_business_date: '2026-10-25',
+      p_amount: 30,
+      p_notes: 'Viatico',
+      p_operation_id: 'op-allowance-1',
+    });
+
+    rpc.mockResolvedValueOnce({
+      data: null,
+      error: { code: '22023', message: 'Operation id was already used for a different expense' },
+    });
+    await expect(
+      repository.requestExpense({
+        businessDate: '2026-10-25',
+        category: 'meals',
+        amount: 20,
+        description: 'Almuerzo',
+        operationId: 'op-expense-1',
+      }),
+    ).rejects.toMatchObject({
+      code: 'VALIDATION',
+      message: 'Este intento ya registró otro gasto. Cerrá el formulario y volvé a abrirlo.',
+    });
+
+    rpc.mockResolvedValueOnce({
+      data: null,
+      error: {
+        code: '22023',
+        message: 'Operation id was already used for a different allowance request',
+      },
+    });
+    await expect(
+      repository.requestAllowance({
+        businessDate: '2026-10-25',
+        amount: 40,
+        notes: 'Otro monto',
+        operationId: 'op-allowance-1',
+      }),
+    ).rejects.toMatchObject({
+      code: 'VALIDATION',
+      message:
+        'Este intento ya registró otra solicitud de viático. Cerrá el formulario y volvé a abrirlo.',
+    });
+  });
 });

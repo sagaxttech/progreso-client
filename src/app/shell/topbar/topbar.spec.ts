@@ -103,4 +103,19 @@ describe('Topbar', () => {
       life: 6000,
     });
   });
+
+  it('delegates tab visibility refreshes to the store visibility cooldown check', async () => {
+    const fixture = await renderFor('collector');
+    const store = TestBed.inject(CorrectionRequestsStore);
+    const visibilitySpy = vi.spyOn(store, 'reconcileNotificationsOnVisibility').mockResolvedValue();
+
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      value: 'visible',
+    });
+    document.dispatchEvent(new Event('visibilitychange'));
+    fixture.destroy();
+
+    expect(visibilitySpy).toHaveBeenCalledOnce();
+  });
 });

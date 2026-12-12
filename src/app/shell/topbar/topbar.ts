@@ -59,7 +59,7 @@ export class Topbar implements OnInit, OnDestroy {
 
   private readonly refreshWhenVisible = () => {
     if (this.document.visibilityState === 'visible') {
-      void this.correctionRequestsStore.reconcileNotifications();
+      void this.correctionRequestsStore.reconcileNotificationsOnVisibility();
     }
   };
 

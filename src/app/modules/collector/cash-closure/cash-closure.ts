@@ -22,6 +22,7 @@ import { TagModule } from 'primeng/tag';
 import { ToastModule } from 'primeng/toast';
 import { summarizeCashDay } from '../../../core/calculations/cash-closure-calculations';
 import { pageItems } from '../../../core/calculations/loan-detail-filtering';
+import { newOperationId } from '../../../core/calculations/operation-id';
 import {
   CashAllowanceRequest,
   CashExpense,
@@ -123,6 +124,7 @@ export default class CollectorCashClosure {
   );
 
   // Request allowance dialog
+  private allowanceOperationId = newOperationId();
   protected readonly allowanceDialogVisible = signal(false);
   protected readonly allowanceModel = signal<AllowanceFormModel>(emptyAllowanceModel());
   protected readonly allowanceForm = form(this.allowanceModel, (path) => {
@@ -132,6 +134,7 @@ export default class CollectorCashClosure {
   });
 
   // Request expense dialog
+  private expenseOperationId = newOperationId();
   protected readonly expenseDialogVisible = signal(false);
   protected readonly expenseModel = signal<ExpenseFormModel>(emptyExpenseModel());
   protected readonly expenseForm = form(this.expenseModel, (path) => {
@@ -175,6 +178,7 @@ export default class CollectorCashClosure {
     this.store.clearError();
     this.allowanceModel.set(emptyAllowanceModel());
     this.allowanceForm().reset();
+    this.allowanceOperationId = newOperationId();
     this.allowanceDialogVisible.set(true);
   }
 
@@ -184,9 +188,11 @@ export default class CollectorCashClosure {
       const ok = await this.store.requestAllowance({
         amount: model.amount,
         notes: model.notes.trim(),
+        operationId: this.allowanceOperationId,
       });
 
       if (ok) {
+        this.allowanceOperationId = newOperationId();
         this.allowanceDialogVisible.set(false);
         this.messageService.add({
           severity: 'success',
@@ -211,6 +217,7 @@ export default class CollectorCashClosure {
     this.store.clearError();
     this.expenseModel.set(emptyExpenseModel());
     this.expenseForm().reset();
+    this.expenseOperationId = newOperationId();
     this.expenseDialogVisible.set(true);
   }
 
@@ -221,9 +228,11 @@ export default class CollectorCashClosure {
         category: model.category,
         amount: model.amount,
         description: model.description.trim(),
+        operationId: this.expenseOperationId,
       });
 
       if (ok) {
+        this.expenseOperationId = newOperationId();
         this.expenseDialogVisible.set(false);
         this.messageService.add({
           severity: 'success',

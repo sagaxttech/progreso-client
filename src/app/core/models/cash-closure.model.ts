@@ -109,6 +109,7 @@ export interface RequestCashAllowanceInput {
   businessDate: string;
   amount: number;
   notes: string;
+  operationId?: string;
 }
 
 export interface ReviewCashAllowanceRequestInput {
@@ -124,6 +125,7 @@ export interface RequestCashExpenseInput {
   category: CashExpenseCategory;
   amount: number;
   description: string;
+  operationId?: string;
 }
 
 export interface ReviewCashExpenseInput {
