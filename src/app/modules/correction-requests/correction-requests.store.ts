@@ -15,6 +15,8 @@ import {
 import { UserRole } from '../../core/models/profile.model';
 import { CORRECTION_REQUEST_REPOSITORY } from '../../core/repositories/correction-request.repository';
 
+const VISIBILITY_RECONCILE_COOLDOWN_MS = 30_000;
+
 @Injectable()
 export class CorrectionRequestsStore {
   private readonly repository = inject(CORRECTION_REQUEST_REPOSITORY);
@@ -42,6 +44,11 @@ export class CorrectionRequestsStore {
   private notificationRole: UserRole | null = null;
   private notificationUserId: string | null = null;
   private unsubscribeFromChanges: (() => void) | null = null;
+  private inFlightReconciliation: Promise<void> | null = null;
+  private activePassEpoch = 0;
+  private reconcileInvalidationEpoch = 0;
+  private queuedFreshReconcile = false;
+  private lastReconciledAt = 0;
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.changesSubject.complete());
@@ -53,14 +60,24 @@ export class CorrectionRequestsStore {
     this.notificationUserId = userId;
 
     let initialSyncCompleted = false;
+    let sawSubscribed = false;
+    let sawDisconnect = false;
     this.unsubscribeFromChanges = this.repository.subscribe(
       { userId, role },
       (change) => void this.handleRealtimeChange(change),
       (status) => {
-        this.handleRealtimeStatus(status);
-        if (status === 'SUBSCRIBED' && initialSyncCompleted) {
-          void this.reconcileNotifications();
+        if (status === 'SUBSCRIBED') {
+          const shouldReconcileReconnect = initialSyncCompleted || sawSubscribed || sawDisconnect;
+          sawSubscribed = true;
+          this.handleRealtimeStatus(status, shouldReconcileReconnect);
+          if (shouldReconcileReconnect) {
+            void this.reconcileNotifications();
+          }
+          return;
         }
+
+        sawDisconnect = true;
+        this.handleRealtimeStatus(status, false);
       },
     );
 
@@ -71,17 +88,67 @@ export class CorrectionRequestsStore {
   disconnectNotifications(): void {
     this.unsubscribeFromChanges?.();
     this.unsubscribeFromChanges = null;
+    this.inFlightReconciliation = null;
+    this.reconcileInvalidationEpoch += 1;
+    this.queuedFreshReconcile = false;
+    this.lastReconciledAt = 0;
     this.realtimeConnected.set(false);
   }
 
   async reconcileNotifications(): Promise<void> {
+    if (this.inFlightReconciliation) {
+      if (this.activePassEpoch !== this.reconcileInvalidationEpoch) {
+        this.queuedFreshReconcile = true;
+      }
+      return this.inFlightReconciliation;
+    }
+
+    const run = this.drainReconcileQueue().finally(() => {
+      if (this.inFlightReconciliation === run) {
+        this.inFlightReconciliation = null;
+      }
+    });
+    this.inFlightReconciliation = run;
+    return run;
+  }
+
+  async reconcileNotificationsOnVisibility(): Promise<void> {
+    if (
+      this.realtimeConnected() &&
+      this.inFlightReconciliation === null &&
+      this.lastReconciledAt > 0 &&
+      Date.now() - this.lastReconciledAt < VISIBILITY_RECONCILE_COOLDOWN_MS
+    ) {
+      return;
+    }
+
+    await this.reconcileNotifications();
+  }
+
+  private async drainReconcileQueue(): Promise<void> {
+    do {
+      this.queuedFreshReconcile = false;
+      const passEpoch = this.reconcileInvalidationEpoch;
+      this.activePassEpoch = passEpoch;
+      await this.runReconcileNotifications(passEpoch);
+    } while (this.queuedFreshReconcile);
+  }
+
+  private async runReconcileNotifications(passEpoch: number): Promise<void> {
+    this.error.set(null);
     if (this.notificationRole === 'collector') {
       await Promise.all([this.loadMine(), this.refreshMineUnreadCount()]);
+      if (this.error() === null && passEpoch === this.reconcileInvalidationEpoch) {
+        this.lastReconciledAt = Date.now();
+      }
       return;
     }
 
     if (this.notificationRole === 'admin' || this.notificationRole === 'supervisor') {
       await Promise.all([this.loadRecentPending(), this.refreshPendingCount()]);
+      if (this.error() === null && passEpoch === this.reconcileInvalidationEpoch) {
+        this.lastReconciledAt = Date.now();
+      }
     }
   }
 
@@ -126,7 +193,9 @@ export class CorrectionRequestsStore {
     try {
       this.unreadCount.set(await this.repository.countMineUnread());
     } catch (error) {
-      this.error.set(this.messageFrom(error, 'No se pudo actualizar el contador de notificaciones.'));
+      this.error.set(
+        this.messageFrom(error, 'No se pudo actualizar el contador de notificaciones.'),
+      );
     }
   }
 
@@ -145,7 +214,9 @@ export class CorrectionRequestsStore {
       );
       this.unreadCount.set(0);
     } catch (error) {
-      this.error.set(this.messageFrom(error, 'No se pudieron marcar las notificaciones como leídas.'));
+      this.error.set(
+        this.messageFrom(error, 'No se pudieron marcar las notificaciones como leídas.'),
+      );
     }
   }
 
@@ -248,15 +319,27 @@ export class CorrectionRequestsStore {
 
     if (this.notificationRole === 'collector') {
       if (change.requestedBy !== this.notificationUserId || change.eventType !== 'UPDATE') return;
-      await Promise.all([this.loadMine(), this.refreshMineUnreadCount()]);
+      this.reconcileInvalidationEpoch += 1;
+      this.lastReconciledAt = 0;
+      await this.reconcileNotifications();
       return;
     }
 
-    await Promise.all([this.loadRecentPending(), this.refreshPendingCount()]);
+    this.reconcileInvalidationEpoch += 1;
+    this.lastReconciledAt = 0;
+    await this.reconcileNotifications();
   }
 
-  private handleRealtimeStatus(status: CorrectionRequestRealtimeStatus): void {
-    this.realtimeConnected.set(status === 'SUBSCRIBED');
+  private handleRealtimeStatus(
+    status: CorrectionRequestRealtimeStatus,
+    invalidateInFlight = false,
+  ): void {
+    const connected = status === 'SUBSCRIBED';
+    if (!connected || invalidateInFlight) {
+      this.reconcileInvalidationEpoch += 1;
+      this.lastReconciledAt = 0;
+    }
+    this.realtimeConnected.set(connected);
   }
 
   private messageFrom(error: unknown, fallback: string): string {
