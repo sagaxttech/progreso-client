@@ -58,6 +58,8 @@ NG_APP_PRIMENG_UI_KEY=
 
 `src/app/core/config/app-env.ts` throws at startup if any of these are missing — never read `import.meta.env` directly elsewhere, go through `appEnv`.
 
+Optional: `NG_APP_SENTRY_DSN` (public Sentry DSN, repository **variable**, not a secret; empty disables monitoring, as in local runs and CI) and `NG_APP_SENTRY_ENVIRONMENT` (defaults to `production`; the deploy workflows set `development` / `production`).
+
 ## Angular
 
 - Use modern Angular APIs and standalone components.
@@ -202,6 +204,16 @@ New singleton/root services: use `@Service()`. New per-route feature stores: use
 ### Error handling (`AppError`)
 
 `core/errors/app-error.ts` defines `AppError extends Error` with a closed `AppErrorCode` union (`AUTH_INVALID_CREDENTIALS`, `AUTH_SESSION_EXPIRED`, `AUTH_UNAUTHORIZED`, `SUPABASE_CONNECTION`, `SUPABASE_RLS`, `SUPABASE_RPC`, `VALIDATION`, `NETWORK`, `UNKNOWN`) and a `cause`. Adapters translate raw Postgres/Supabase errors (by `error.code`, e.g. `23505` unique violation, `23503` FK violation, `23514` check violation, `42501` permission denied, or by substring-matching the RPC's `RAISE EXCEPTION` message) into `AppError` with a **Spanish, user-facing message**. Stores never show raw Supabase errors to the UI — they always go through `AppError.from(error).message`. Follow this translation pattern (code-first, then message substring) for any new adapter.
+
+### Error monitoring (Sentry, `core/monitoring/`)
+
+Task record: `odd/tasks/error-monitoring-sentry.md`. It emails the team about failures users only see as a toast (e.g. the `57014` statement timeouts of `collector_list_portfolio`).
+
+- **Two entry points.** `createMonitoredFetch` is the `global.fetch` of the Supabase client (`supabase-client.ts`), so it sees every PostgREST, RPC, Auth and Edge Function response even when a store catches the error; `GlobalErrorHandler` reports uncaught errors. Don't use Sentry's `instrumentSupabaseClient`: it never wraps `rpc()` and reports every wrong PIN.
+- **What is reported** (`error-monitoring-rules.ts`): HTTP ≥ 500, and 4xx with schema-drift codes (`42883`, `42703`, `42P01`, `PGRST20x`). Business errors (`P0001`, `23505`, `23514`, `22023`), permission (`42501`), auth, validation and network/offline failures are expected and never reported. Realtime websocket errors are not covered.
+- **Privacy.** Only the request path is sent (no query string, body or headers besides User-Agent), the user is sent as `{ id }` plus a `role` tag, `dataCollection` is fully off (typed with `ExhaustiveDataCollection`, so an SDK update that adds a category fails the build), no default integrations, no breadcrumbs, no tracing. `scrubEvent` masks emails, runs of 6+ digits (DNI, phones) and `pin|password|token|apikey|authorization` values. Never pass amounts, names or DNIs into a reported message.
+- **Cost.** `@sentry/browser` is loaded with a dynamic `import()` on the first reportable error, so it never reaches the initial bundle; without a DSN it is never loaded. The same fingerprint is sent at most once per minute per tab (free plan: 5,000 errors/month).
+- `ErrorMonitoringService` must not inject `AuthService` (`AuthService` → `SUPABASE` → monitoring would be circular): `AuthService.saveUser` pushes the user instead.
 
 ### Authentication mechanics
 

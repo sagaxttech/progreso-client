@@ -3,6 +3,7 @@ import { DestroyRef, Service, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { Observable, Subject } from 'rxjs';
 import { AppError } from '../../core/errors/app-error';
+import { ErrorMonitoringService } from '../../core/monitoring/error-monitoring';
 import { ChangePinInput, Profile } from '../../core/models/profile.model';
 import { AUTH_REPOSITORY, AuthStateEvent } from '../../core/repositories/auth.repository';
 
@@ -16,6 +17,7 @@ export class AuthService {
   private readonly router = inject(Router);
   private readonly document = inject(DOCUMENT);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly monitoring = inject(ErrorMonitoringService);
 
   private readonly _currentUser = signal<Profile | null>(null);
   private readonly _collectorAccessClosed = signal(false);
@@ -316,6 +318,7 @@ export class AuthService {
 
   private saveUser(profile: Profile | null): void {
     this._currentUser.set(profile);
+    this.monitoring.setUser(profile ? { id: profile.id, role: profile.role } : null);
     if (!profile) this.clearAccessMonitoring();
   }
 }
