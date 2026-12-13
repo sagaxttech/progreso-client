@@ -1,4 +1,5 @@
 import { ErrorHandler, inject } from '@angular/core';
+import { ErrorMonitoringService } from '../monitoring/error-monitoring';
 import { ToastService } from '../services/toast.service';
 import { AppError, AppErrorCode } from './app-error';
 
@@ -16,11 +17,13 @@ const USER_MESSAGES: Record<AppErrorCode, string> = {
 
 export class GlobalErrorHandler implements ErrorHandler {
   private toast = inject(ToastService);
+  private monitoring = inject(ErrorMonitoringService);
 
   handleError(error: unknown): void {
     const appError = this.normalize(error);
 
     console.error(`[${appError.code}] ${appError.message}`, appError.cause ?? '');
+    this.monitoring.reportError(appError);
 
     this.toast.error(USER_MESSAGES[appError.code]);
   }
