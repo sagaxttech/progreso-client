@@ -75,8 +75,8 @@ import {
   calculateLoanSummary,
   canEditLoan,
   firstDueOn,
+  futureLoanStartError,
   summarizePaymentSelection,
-  toDateInput,
 } from '../loan-calculations';
 import {
   LoanEditReasonCode,
@@ -151,7 +151,7 @@ const emptyRenewModel = (principal = 100): RenewFormModel => ({
   interestRate: 20,
   frequency: 'daily',
   installmentCount: 24,
-  startedOn: toDateInput(new Date()),
+  startedOn: currentLimaDate(),
 });
 
 @Component({
@@ -360,6 +360,7 @@ export default class LoanDetailPage implements OnChanges {
     min(path.installmentCount, 1, { message: 'Debe existir al menos una cuota.' });
     max(path.installmentCount, 32767, { message: 'La cantidad de cuotas es demasiado alta.' });
     required(path.startedOn, { message: 'Selecciona la fecha del préstamo.' });
+    validate(path.startedOn, ({ value }) => futureLoanStartError(value()));
     required(path.reasonCode, { message: 'Selecciona el motivo de la edición.' });
     maxLength(path.customReason, 500, {
       message: 'La justificación no puede superar 500 caracteres.',
@@ -390,6 +391,7 @@ export default class LoanDetailPage implements OnChanges {
     min(path.installmentCount, 1, { message: 'Debe existir al menos una cuota.' });
     max(path.installmentCount, 32767, { message: 'La cantidad de cuotas es demasiado alta.' });
     required(path.startedOn, { message: 'Selecciona la fecha del préstamo.' });
+    validate(path.startedOn, ({ value }) => futureLoanStartError(value()));
     validate(path.principal, ({ valueOf }) => {
       const minPrincipal = this.remainingBalance();
       return valueOf(path.principal) >= minPrincipal

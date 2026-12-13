@@ -1,4 +1,5 @@
 import { LoanFrequency } from '../models/loan.model';
+import { currentLimaDate } from './date-time';
 import { roundMoney } from './money';
 
 export interface LoanSummary {
@@ -60,4 +61,14 @@ export function toDateInput(date: Date): string {
   const month = String(date.getMonth() + 1).padStart(2, '0');
   const day = String(date.getDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
+}
+
+/**
+ * A loan's disbursement counts in the cash day of its start date, so a loan cannot start after
+ * today in Lima. Mirrors the `Loan start date cannot be in the future` check of the loan RPCs.
+ */
+export function futureLoanStartError(startedOn: string, today = currentLimaDate()) {
+  return startedOn && startedOn > today
+    ? { kind: 'futureDate', message: 'La fecha del préstamo no puede ser posterior a hoy.' }
+    : undefined;
 }

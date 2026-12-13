@@ -218,7 +218,7 @@ select set_config(
     p_document_number => '31415926', p_full_name => 'Moises Elias Verastegui Santacruz',
     p_phone => '955555555', p_address => 'Av. Cobrador B', p_notes => null, p_principal => 100,
     p_interest_rate => 20, p_frequency => 'daily', p_installment_count => 10,
-    p_started_on => current_date)),
+    p_started_on => (now() at time zone 'America/Lima')::date)),
   true
 );
 
@@ -239,7 +239,7 @@ select throws_ok(
   $$ select * from public.collector_create_customer_loan(
        p_document_number => '27182818', p_full_name => 'Pedro Nuevo Cliente', p_phone => '918845314',
        p_address => 'Av. Cobrador A', p_notes => null, p_principal => 100, p_interest_rate => 20,
-       p_frequency => 'daily', p_installment_count => 10, p_started_on => current_date) $$,
+       p_frequency => 'daily', p_installment_count => 10, p_started_on => (now() at time zone 'America/Lima')::date) $$,
   '22023',
   'Possible duplicate customer requires a confirmation reason',
   'A collector is stopped by a match in the own portfolio'
@@ -259,7 +259,7 @@ select set_config(
   (select customer_id::text from public.collector_create_customer_loan(
     p_document_number => '27182818', p_full_name => 'Pedro Nuevo Cliente', p_phone => '918845314',
     p_address => 'Av. Cobrador A', p_notes => null, p_principal => 100, p_interest_rate => 20,
-    p_frequency => 'daily', p_installment_count => 10, p_started_on => current_date,
+    p_frequency => 'daily', p_installment_count => 10, p_started_on => (now() at time zone 'America/Lima')::date,
     p_duplicate_reason => 'Comparten el celular de la familia')),
   true
 );
@@ -273,7 +273,7 @@ select throws_ok(
   $$ select * from public.collector_create_customer_loan(
        p_document_number => '1234567890', p_full_name => 'Diez Digitos', p_phone => null,
        p_address => 'Av. Cobrador A', p_notes => null, p_principal => 100, p_interest_rate => 20,
-       p_frequency => 'daily', p_installment_count => 10, p_started_on => current_date) $$,
+       p_frequency => 'daily', p_installment_count => 10, p_started_on => (now() at time zone 'America/Lima')::date) $$,
   '22023',
   'Customer document must contain 8 digits',
   'The collector RPC no longer accepts documents of 9 to 12 digits'

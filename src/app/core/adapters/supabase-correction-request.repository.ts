@@ -342,6 +342,14 @@ export class SupabaseCorrectionRequestRepository implements CorrectionRequestRep
         'resolution note must contain',
         'El motivo de la resolución debe tener entre 5 y 1000 caracteres.',
       ],
+      [
+        'loan start date cannot be in the future',
+        'La fecha del préstamo no puede ser posterior a hoy.',
+      ],
+      [
+        'cannot register cash movements once the cash closure has been validated',
+        'El cierre de caja de esa fecha ya fue validado: el desembolso no se puede mover a ese día ni sacar de él.',
+      ],
     ];
 
     return rules.find(([fragment]) => normalized.includes(fragment))?.[1] ?? null;

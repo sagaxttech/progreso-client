@@ -502,8 +502,10 @@ Los códigos de requisito son referencias internas de este plan y no sustituyen 
 4. Confirmar que el semanal conserva el día y que el mensual aplica el ajuste de domingo previsto.
 5. Verificar que la suma de cuotas coincide exactamente con el total.
 6. Intentar crear un segundo préstamo activo para el mismo cliente.
+7. Crear un préstamo con fecha de ayer y abrir **Cierre de caja** de ayer y de hoy para el cobrador del cliente.
+8. Intentar crear un préstamo con fecha de mañana.
 
-**Resultado esperado:** cada cronograma cumple la frecuencia, el redondeo se absorbe en la última cuota y no existen dos préstamos activos simultáneos.
+**Resultado esperado:** cada cronograma cumple la frecuencia, el redondeo se absorbe en la última cuota y no existen dos préstamos activos simultáneos. El préstamo con fecha de ayer aparece en los desembolsos de la caja de ayer y no en la de hoy, y el sistema rechaza la fecha de mañana.
 
 **Resultado obtenido:** ________________________________________________________________  
 **Estado:** ☐ No ejecutado ☐ Aprobado ☐ Aprobado con observación ☐ Fallido ☐ Bloqueado  
@@ -566,12 +568,12 @@ Los códigos de requisito son referencias internas de este plan y no sustituyen 
 **Datos:** datos del cliente y condiciones del primer préstamo.
 
 1. Abrir **Mis clientes** y seleccionar **Nuevo cliente**.
-2. Completar los datos del cliente y del préstamo.
+2. Completar los datos del cliente y del préstamo, y comprobar que la fecha del préstamo es la de hoy y no se puede cambiar.
 3. Revisar el resumen y confirmar.
 4. Buscar al cliente y abrir su detalle.
 5. Ingresar como DAT-COL-B y comprobar que el cliente no aparece.
 
-**Resultado esperado:** cliente y primer préstamo se crean de forma conjunta en la cartera A y permanecen invisibles para la cartera B.
+**Resultado esperado:** cliente y primer préstamo se crean de forma conjunta en la cartera A, con fecha de hoy y su desembolso en la caja de hoy, y permanecen invisibles para la cartera B.
 
 **Resultado obtenido:** ________________________________________________________________  
 **Estado:** ☐ No ejecutado ☐ Aprobado ☐ Aprobado con observación ☐ Fallido ☐ Bloqueado  
@@ -785,7 +787,7 @@ Los códigos de requisito son referencias internas de este plan y no sustituyen 
 **Precondiciones:** Cierre validado en UAT-CAJ-02.  
 **Datos:** intento de pago, gasto, viático u otro movimiento para el día validado.
 
-1. Intentar registrar un movimiento que afecte el día validado.
+1. Intentar registrar un movimiento que afecte el día validado, incluido un préstamo con esa fecha o el cambio de la fecha de un préstamo hacia ese día.
 2. Intentar reenviar o modificar el cierre.
 3. Recargar las pantallas de cobrador y administración.
 4. Comparar saldos y movimientos con la evidencia previa.

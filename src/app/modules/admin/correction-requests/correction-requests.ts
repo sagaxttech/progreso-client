@@ -22,6 +22,7 @@ import { PaginatorModule } from 'primeng/paginator';
 import { SelectModule } from 'primeng/select';
 import { TagModule } from 'primeng/tag';
 import { pageItems } from '../../../core/calculations/loan-detail-filtering';
+import { futureLoanStartError } from '../../../core/calculations/loan-calculations';
 import { matchesSearchWords, toSearchWords } from '../../../core/calculations/text';
 
 import {
@@ -508,9 +509,18 @@ interface ResolutionTarget {
             <input
               id="edit-start"
               type="date"
+              aria-describedby="edit-start-help"
               [formField]="editForm.startedOn"
               class="w-full rounded-md border border-surface-300 bg-surface-0 px-3 py-2.5 outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 dark:border-surface-600 dark:bg-surface-950"
             />
+            <small id="edit-start-help" class="mt-1 block text-xs text-muted-color">
+              Si cambiás la fecha, el desembolso pasa a la caja de la nueva fecha.
+            </small>
+            @if (editForm.startedOn().touched() && editForm.startedOn().invalid()) {
+              <small class="mt-1 block text-red-600" role="alert">
+                {{ editForm.startedOn().errors()[0]?.message }}
+              </small>
+            }
           </div>
           <div>
             <label for="edit-reason-code" class="mb-2 block text-sm font-semibold">
@@ -646,6 +656,7 @@ export default class CorrectionRequests implements OnInit {
     min(path.installmentCount, 1, { message: 'Debe existir al menos una cuota.' });
     max(path.installmentCount, 32767, { message: 'La cantidad de cuotas es demasiado alta.' });
     required(path.startedOn, { message: 'Seleccioná la fecha del préstamo.' });
+    validate(path.startedOn, ({ value }) => futureLoanStartError(value()));
     required(path.reasonCode, { message: 'Seleccioná el motivo auditado.' });
     maxLength(path.customReason, 1000, { message: 'El motivo no puede superar 1000 caracteres.' });
     validate(path.customReason, ({ valueOf }) =>

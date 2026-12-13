@@ -48,17 +48,34 @@ values
   ('a7000000-0000-0000-0000-000000000001', '87100001', 'Void Day Collector', 'collector', true),
   ('a7000000-0000-0000-0000-000000000002', '87100002', 'Void Day Administrator', 'admin', true);
 
-set local role authenticated;
-set local request.jwt.claim.sub = 'a7000000-0000-0000-0000-000000000001';
+insert into public.customers (id, document_number, full_name, address, collector_id, created_by)
+values
+  (
+    'a7100000-0000-0000-0000-000000000001', '87200001', 'Cliente Anulaciones Pagos',
+    'Calle Uno 123', 'a7000000-0000-0000-0000-000000000001',
+    'a7000000-0000-0000-0000-000000000002'
+  ),
+  (
+    'a7100000-0000-0000-0000-000000000002', '87300002', 'Cliente Prestamo Anulado',
+    'Calle Dos 456', 'a7000000-0000-0000-0000-000000000001',
+    'a7000000-0000-0000-0000-000000000002'
+  );
 
-select * from public.collector_create_customer_loan(
-  '87200001', 'Cliente Anulaciones Pagos', null, 'Calle Uno 123', null,
-  200, 10, 'daily', 20, current_setting('cobranzapro_test.today')::date - 10
+-- Loans of earlier days are registered by back office. The second one starts
+-- four days ago, so its disbursement belongs to that cash day.
+set local role authenticated;
+set local request.jwt.claim.sub = 'a7000000-0000-0000-0000-000000000002';
+
+select * from public.admin_create_loan(
+  'a7100000-0000-0000-0000-000000000001', 200, 10, 'daily', 20,
+  current_setting('cobranzapro_test.today')::date - 10,
+  current_setting('cobranzapro_test.today')::date - 10
 );
 
-select * from public.collector_create_customer_loan(
-  '87300002', 'Cliente Prestamo Anulado', null, 'Calle Dos 456', null,
-  50, 10, 'daily', 5, current_setting('cobranzapro_test.today')::date - 10
+select * from public.admin_create_loan(
+  'a7100000-0000-0000-0000-000000000002', 50, 10, 'daily', 5,
+  current_setting('cobranzapro_test.day_4')::date,
+  current_setting('cobranzapro_test.day_4')::date
 );
 
 reset role;
@@ -242,12 +259,6 @@ select results_eq(
 -- ------------------------------------------------------------
 -- 3. A voided loan gives its cash back on the day it was disbursed
 -- ------------------------------------------------------------
-
--- As if the loan had been registered four days ago.
-update public.cash_movements
-set business_date = current_setting('cobranzapro_test.day_4')::date
-where loan_id = current_setting('cobranzapro_test.voided_loan')::uuid
-  and movement_type = 'loan_disbursement';
 
 set local role authenticated;
 set local request.jwt.claim.sub = 'a7000000-0000-0000-0000-000000000001';

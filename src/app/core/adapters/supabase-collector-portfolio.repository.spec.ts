@@ -197,6 +197,10 @@ describe('SupabaseCollectorPortfolioRepository', () => {
     ['Customer address is required', 'La dirección es obligatoria.'],
     ['Principal must be greater than zero', 'El capital debe ser mayor que cero.'],
     ['Invalid installment count', 'La cantidad de cuotas no es válida.'],
+    [
+      'Collectors can only register loans dated today',
+      'Solo podés registrar préstamos con la fecha de hoy. Si se entregó otro día, pedile al administrador que lo registre.',
+    ],
   ])('translates the creation error %s', async (databaseMessage, expectedMessage) => {
     rpc.mockResolvedValue({
       data: null,
@@ -314,6 +318,10 @@ describe('SupabaseCollectorPortfolioRepository', () => {
     [
       'Cannot create a loan for an inactive customer',
       'No se puede crear un préstamo para un cliente inactivo.',
+    ],
+    [
+      'Collectors can only register loans dated today',
+      'Solo podés registrar préstamos con la fecha de hoy. Si se entregó otro día, pedile al administrador que lo registre.',
     ],
   ])('translates the loan creation error %s', async (databaseMessage, expectedMessage) => {
     rpc.mockResolvedValue({

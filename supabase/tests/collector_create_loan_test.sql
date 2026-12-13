@@ -10,6 +10,14 @@ select set_config(
   true
 );
 
+-- Collectors only register loans dated today in Lima (current_date may be
+-- another day in the server's timezone).
+select set_config(
+  'cobranzapro_test.today',
+  ((now() at time zone 'America/Lima')::date)::text,
+  true
+);
+
 create extension if not exists pgtap with schema extensions;
 
 select plan(11);
@@ -89,7 +97,7 @@ set local request.jwt.claim.sub = '93000000-0000-0000-0000-000000000001';
 select lives_ok(
   $$
     select * from public.collector_create_loan(
-      '94000000-0000-0000-0000-000000000001', 100, 10, 'daily', 3, current_date
+      '94000000-0000-0000-0000-000000000001', 100, 10, 'daily', 3, current_setting('cobranzapro_test.today')::date
     )
   $$,
   'A collector creates a first loan for their own customer with no loan history'
@@ -129,7 +137,7 @@ set local request.jwt.claim.sub = '93000000-0000-0000-0000-000000000001';
 select throws_ok(
   $$
     select * from public.collector_create_loan(
-      '94000000-0000-0000-0000-000000000001', 50, 10, 'daily', 2, current_date
+      '94000000-0000-0000-0000-000000000001', 50, 10, 'daily', 2, current_setting('cobranzapro_test.today')::date
     )
   $$,
   '23505',
@@ -144,7 +152,7 @@ select throws_ok(
 select throws_ok(
   $$
     select * from public.collector_create_loan(
-      '94000000-0000-0000-0000-000000000002', 100, 10, 'daily', 3, current_date
+      '94000000-0000-0000-0000-000000000002', 100, 10, 'daily', 3, current_setting('cobranzapro_test.today')::date
     )
   $$,
   '42501',
@@ -159,7 +167,7 @@ select throws_ok(
 select throws_ok(
   $$
     select * from public.collector_create_loan(
-      '94000000-0000-0000-0000-000000000003', 100, 10, 'daily', 3, current_date
+      '94000000-0000-0000-0000-000000000003', 100, 10, 'daily', 3, current_setting('cobranzapro_test.today')::date
     )
   $$,
   '22023',
@@ -179,7 +187,7 @@ set local request.jwt.claim.sub = '93000000-0000-0000-0000-000000000003';
 select throws_ok(
   $$
     select * from public.collector_create_loan(
-      '94000000-0000-0000-0000-000000000002', 100, 10, 'daily', 3, current_date
+      '94000000-0000-0000-0000-000000000002', 100, 10, 'daily', 3, current_setting('cobranzapro_test.today')::date
     )
   $$,
   '42501',
@@ -199,7 +207,7 @@ set local request.jwt.claim.sub = '93000000-0000-0000-0000-000000000002';
 select lives_ok(
   $$
     select * from public.collector_create_loan(
-      '94000000-0000-0000-0000-000000000002', 200, 20, 'weekly', 4, current_date
+      '94000000-0000-0000-0000-000000000002', 200, 20, 'weekly', 4, current_setting('cobranzapro_test.today')::date
     )
   $$,
   'Collector B creates a loan for their own customer'
@@ -216,10 +224,10 @@ select results_eq(
     order by i.installment_number
   $$,
   array[
-    current_date + 7,
-    current_date + 14,
-    current_date + 21,
-    current_date + 28
+    current_setting('cobranzapro_test.today')::date + 7,
+    current_setting('cobranzapro_test.today')::date + 14,
+    current_setting('cobranzapro_test.today')::date + 21,
+    current_setting('cobranzapro_test.today')::date + 28
   ],
   'A weekly schedule starts seven days later and stays on the same weekday'
 );

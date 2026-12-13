@@ -167,7 +167,7 @@ select lives_ok(
   $$
     select * from public.renew_loan(
       '92000000-0000-0000-0000-000000000001',
-      100, 10, 'daily', 3, current_date + 3
+      100, 10, 'daily', 3, (now() at time zone 'America/Lima')::date
     )
   $$,
   'A collector can renew the loan of their own up-to-date customer'
@@ -235,7 +235,7 @@ select throws_ok(
   $$
     select * from public.renew_loan(
       '92000000-0000-0000-0000-000000000002',
-      100, 10, 'daily', 3, current_date
+      100, 10, 'daily', 3, (now() at time zone 'America/Lima')::date
     )
   $$,
   '22023',
@@ -283,7 +283,7 @@ select lives_ok(
   $$
     select * from public.renew_loan(
       '92000000-0000-0000-0000-000000000003',
-      100, 10, 'daily', 3, current_date
+      100, 10, 'daily', 3, (now() at time zone 'America/Lima')::date
     )
   $$,
   'A customer who fully paid off their loan can renew'
@@ -312,7 +312,7 @@ select throws_ok(
   $$
     select * from public.renew_loan(
       '92000000-0000-0000-0000-000000000004',
-      100, 10, 'daily', 3, current_date
+      100, 10, 'daily', 3, (now() at time zone 'America/Lima')::date
     )
   $$,
   '42501',
@@ -333,7 +333,7 @@ select lives_ok(
   $$
     select * from public.renew_loan(
       '92000000-0000-0000-0000-000000000004',
-      110, 10, 'daily', 3, current_date
+      110, 10, 'daily', 3, (now() at time zone 'America/Lima')::date
     )
   $$,
   'An administrator can renew a loan belonging to any collector''s customer'

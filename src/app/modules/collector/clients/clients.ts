@@ -24,11 +24,8 @@ import { PaginatorModule } from 'primeng/paginator';
 import { SelectModule } from 'primeng/select';
 import { SkeletonModule } from 'primeng/skeleton';
 import { TagModule } from 'primeng/tag';
-import {
-  calculateLoanSummary,
-  firstDueOn,
-  toDateInput,
-} from '../../../core/calculations/loan-calculations';
+import { currentLimaDate } from '../../../core/calculations/date-time';
+import { calculateLoanSummary, firstDueOn } from '../../../core/calculations/loan-calculations';
 import { pageItems } from '../../../core/calculations/loan-detail-filtering';
 import { LoanFrequency } from '../../../core/models/loan.model';
 import { EsDate } from '../../../shared/pipes/es-date';
@@ -52,6 +49,7 @@ interface NewClientFormModel {
   interestRate: number;
   frequency: LoanFrequency;
   installmentCount: number;
+  /** Always today in Lima: collectors only register loans dated today. */
   startedOn: string;
 }
 
@@ -66,7 +64,7 @@ const emptyModel = (): NewClientFormModel => ({
   interestRate: 20,
   frequency: 'daily',
   installmentCount: 24,
-  startedOn: toDateInput(new Date()),
+  startedOn: currentLimaDate(),
 });
 
 @Component({
@@ -464,22 +462,15 @@ const emptyModel = (): NewClientFormModel => ({
           </div>
 
           <div>
-            <label
-              for="new-client-start"
-              class="mb-2 block text-sm font-medium text-surface-700 dark:text-surface-200"
-              >Fecha del préstamo</label
-            >
-            <input
-              id="new-client-start"
-              type="date"
-              [formField]="clientForm.startedOn"
-              class="w-full rounded-md border border-surface-300 px-3 py-2.5 text-surface-950 outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 dark:border-surface-600 dark:bg-surface-950 dark:text-surface-0"
-            />
-            @if (clientForm.startedOn().touched() && clientForm.startedOn().invalid()) {
-              <small class="mt-1 block text-red-600">{{
-                clientForm.startedOn().errors()[0]?.message
-              }}</small>
-            }
+            <p class="mb-2 text-sm font-medium text-surface-700 dark:text-surface-200">
+              Fecha del préstamo
+            </p>
+            <p class="m-0 font-semibold text-surface-950 dark:text-surface-0">
+              Hoy, {{ clientModel().startedOn | esDate }}
+            </p>
+            <small class="mt-1 block text-xs text-surface-500 dark:text-surface-400">
+              Si el préstamo se entregó otro día, pedile al administrador que lo registre.
+            </small>
           </div>
 
           <section
@@ -599,7 +590,6 @@ export default class CollectorClients {
     min(path.interestRate, 0, { message: 'La tasa no puede ser negativa.' });
     min(path.installmentCount, 1, { message: 'Debe existir al menos una cuota.' });
     max(path.installmentCount, 32767, { message: 'La cantidad de cuotas es demasiado alta.' });
-    required(path.startedOn, { message: 'Seleccioná la fecha del préstamo.' });
     validate(path.installmentCount, ({ valueOf }) => {
       const summary = calculateLoanSummary(
         valueOf(path.principal),
