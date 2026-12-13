@@ -1,8 +1,9 @@
 # Especificación técnica: respaldos de Supabase en Cloudflare R2
 
 **Proyecto:** Progreso  
-**Estado:** propuesta técnica  
-**Fecha:** 22 de noviembre de 2026  
+**Estado:** workflow implementado (`.github/workflows/backup-production.yml`), pendiente de la
+primera ejecución piloto en `main`  
+**Fecha:** 22 de noviembre de 2026 (actualizada con la implementación)  
 **Alcance:** base de datos PostgreSQL de producción
 
 ## 1. Resumen ejecutivo
@@ -180,10 +181,10 @@ Supabase Storage**. Si en el futuro se almacenan fotos del cliente o del DNI:
 
 ### 7.1 Disparadores
 
-El workflow propuesto será `.github/workflows/backup-production.yml` y tendrá:
+El workflow es `.github/workflows/backup-production.yml` y tiene:
 
 - `schedule`: todos los días a las `07:00 UTC`, equivalente a `02:00` en Perú;
-- `workflow_dispatch`: ejecución manual autorizada;
+- `workflow_dispatch`: ejecución manual con la entrada `kind` (`scheduled` o `predeploy`);
 - ningún disparador para `pull_request` ni para cada `push`.
 
 Los schedules de GitHub pueden demorarse; el control debe validar la antigüedad del último
@@ -191,34 +192,62 @@ backup, no confiar en el minuto exacto de inicio.
 
 ### 7.2 Flujo de ejecución
 
-1. Crear un directorio temporal del runner.
-2. Instalar versiones fijadas de Supabase CLI y `age`.
-3. Ejecutar:
+1. Avisar el inicio a healthchecks.io (`$HEALTHCHECK_URL/start`).
+2. Enmascarar la contraseña de `SUPABASE_DB_URL` en los logs.
+3. Instalar Supabase CLI fijada en `package.json` (`pnpm ci`) y `age` v1.4.0 verificando su
+   SHA-256.
+4. Ejecutar el dump en un directorio temporal del runner con permisos `700`:
 
    ```bash
    supabase db dump --db-url "$SUPABASE_DB_URL" -f roles.sql --role-only
    supabase db dump --db-url "$SUPABASE_DB_URL" -f schema.sql
-   supabase db dump --db-url "$SUPABASE_DB_URL" -f data.sql --data-only --use-copy
+   supabase db dump --db-url "$SUPABASE_DB_URL" -f data.sql --data-only --use-copy \
+     -x storage.buckets_vectors -x storage.vector_indexes
+   supabase db dump --db-url "$SUPABASE_DB_URL" -f platform-schema.sql -s auth,storage
    ```
 
-   Los parámetros exactos deben validarse contra la versión fijada de Supabase CLI antes
-   de implementar; no debe usarse una versión flotante.
-
-4. Rechazar archivos vacíos o un dump con código de salida distinto de cero.
-5. Generar el manifiesto.
-6. Empaquetar y comprimir los archivos.
-7. Cifrar con la clave pública de recuperación:
+5. Rechazar `schema.sql`, `data.sql` o `platform-schema.sql` vacíos y un dump sin filas en
+   `auth.users`, `public.profiles`, `public.customers` o `public.loans`.
+6. **Prueba de restauración** en una base local desechable del runner (`supabase db start`).
+   Las imágenes de Auth y Storage que trae la CLI fijada son más antiguas que las de la
+   plataforma, así que la base local reemplaza sus esquemas `auth` y `storage` por los de
+   PROD (`platform-schema.sql`) y después sigue el procedimiento oficial:
 
    ```bash
-   age -r "$BACKUP_AGE_RECIPIENT" -o "$BACKUP_FILE.age" "$BACKUP_FILE"
+   psql --single-transaction -v ON_ERROR_STOP=1 \
+     --file roles.sql --file schema.sql \
+     --command 'SET session_replication_role = replica' --file data.sql
    ```
 
-8. Eliminar del directorio temporal los archivos sin cifrar después de verificar el
-   artefacto.
-9. Calcular SHA-256 sobre el archivo cifrado.
-10. Cargar el artefacto y metadatos no sensibles a R2 mediante la API S3.
-11. Consultar el objeto cargado (`HeadObject`) y comparar tamaño/checksum.
-12. Finalizar con error si cualquier paso falla.
+   Luego verifica:
+
+   - el mismo inventario de objetos que PROD en `public` y `private`
+     (`.github/backup/catalog-summary.sql`);
+   - la misma cantidad de filas por tabla que el dump;
+   - claves foráneas sin huérfanos, cada perfil con su usuario de Auth, al menos un
+     administrador activo y las vistas financieras ejecutables
+     (`.github/backup/verify-restore.sql`).
+
+   Los errores de psql se muestran solo con su código SQLSTATE y el workflow nunca imprime
+   cantidades de filas, porque los logs de Actions del repositorio son públicos.
+7. Generar `manifest.json` y `checksums.sha256` de los archivos SQL.
+8. Empaquetar, comprimir y cifrar en un solo pipeline:
+
+   ```bash
+   tar -cf - roles.sql schema.sql data.sql platform-schema.sql manifest.json checksums.sha256 \
+     | zstd -T0 -10 | age -r "$BACKUP_AGE_RECIPIENT" -o "$BACKUP_FILE"
+   ```
+
+9. Confirmar que el artefacto empieza con la cabecera de `age` y borrar los SQL sin cifrar.
+10. Calcular SHA-256 sobre el archivo cifrado.
+11. Cargar el artefacto a R2 con la API S3, guardando su SHA-256 en los metadatos del objeto.
+12. Descargar cada objeto cargado y comparar su SHA-256 con el original.
+13. Publicar claves, tamaño y SHA-256 en el resumen del run y avisar el éxito a
+    healthchecks.io; ante fallo o cancelación, avisar `$HEALTHCHECK_URL/fail`.
+14. Detener la base desechable y borrar el directorio temporal siempre.
+
+Si una migración se aplica a PROD mientras corre el backup, la comparación de inventario
+puede fallar; basta con volver a ejecutar el workflow.
 
 ### 7.3 Conectividad de Supabase
 
@@ -241,8 +270,13 @@ Environment de producción.
 Cada backup utilizará una clave inmutable y única:
 
 ```text
-prod/daily/2026/11/22/cobranzapro-prod-20261122T070000Z.tar.zst.age
+prod/<clase>/2026/11/22/progreso-prod-20261122T070000Z-r<run_id>-<intento>.tar.zst.age
 ```
+
+`<clase>` es `daily` en cada ejecución programada; el mismo artefacto se sube además a
+`weekly` los domingos (UTC) y a `monthly` el día 1. Una ejecución manual con
+`kind=predeploy` solo sube a `predeploy`. El identificador del run evita colisiones entre
+reintentos, que Bucket Lock no permitiría sobrescribir.
 
 No se debe sobrescribir un objeto `latest`. Si se necesita localizar el más reciente, se
 resuelve por nombre/fecha o mediante un manifiesto no destructivo.
@@ -251,7 +285,7 @@ resuelve por nombre/fecha o mediante un manifiesto no destructivo.
 
 ### 8.1 Bucket
 
-- Bucket dedicado y privado, por ejemplo `cobranzapro-prod-backups`.
+- Bucket dedicado y privado: `progreso-prod-backups`.
 - Acceso público y dominio personalizado deshabilitados.
 - Producción y desarrollo separados por bucket; como mínimo, por credenciales y prefijos
   independientes.
@@ -262,16 +296,17 @@ resuelve por nombre/fecha o mediante un manifiesto no destructivo.
 Crear un token R2 S3 limitado exclusivamente al bucket de backups con permisos de lectura y
 escritura de objetos. No reutilizar el token amplio de despliegue de Cloudflare.
 
-Secretos propuestos en el GitHub Environment `production`:
+Configuración del GitHub Environment `Backups`, limitado a la rama `main`:
 
-| Secreto/variable | Uso |
-|---|---|
-| `SUPABASE_DB_URL` | Session Pooler de producción. |
-| `R2_ACCESS_KEY_ID` | Identidad S3 limitada al bucket. |
-| `R2_SECRET_ACCESS_KEY` | Secreto S3 limitado al bucket. |
-| `R2_ACCOUNT_ID` | Construir el endpoint S3 de R2. |
-| `R2_BUCKET` | Nombre del bucket de producción. |
-| `BACKUP_AGE_RECIPIENT` | Clave pública de cifrado; puede ser variable no secreta. |
+| Tipo | Nombre | Uso |
+|---|---|---|
+| Secret | `SUPABASE_DB_URL` | Session Pooler de producción. |
+| Secret | `R2_ENDPOINT` | `https://<ACCOUNT_ID>.r2.cloudflarestorage.com`. |
+| Secret | `R2_ACCESS_KEY_ID` | Identidad S3 limitada al bucket. |
+| Secret | `R2_SECRET_ACCESS_KEY` | Secreto S3 limitado al bucket. |
+| Secret | `HEALTHCHECK_URL` | URL de ping de healthchecks.io. |
+| Variable | `R2_BUCKET` | `progreso-prod-backups`. |
+| Variable | `BACKUP_AGE_RECIPIENT` | Clave pública `age` post-cuántica (`age1pq1...`, ~1960 caracteres). |
 
 La clave privada de `age` debe permanecer fuera de R2 y, de ser posible, fuera de GitHub:
 gestor de contraseñas empresarial más una copia de contingencia offline. Sin esa clave, el
@@ -292,12 +327,14 @@ Esto separa dos riesgos:
 Configurar Bucket Lock y Lifecycle de forma coordinada. El bloqueo tiene precedencia sobre
 la eliminación automática.
 
-Propuesta inicial:
+Configuración aplicada en `progreso-prod-backups`:
 
-| Clase | Frecuencia | Retención lógica | Bloqueo mínimo | Eliminación automática |
-|---|---:|---:|---:|---:|
-| Daily | 1 por día | 30 días | 35 días | 45 días |
-| Monthly | 1 por mes | 6 meses | 185 días | 210 días |
+| Prefijo | Frecuencia | Bloqueo (Bucket Lock) | Eliminación (Lifecycle) |
+|---|---|---:|---:|
+| `prod/daily/` | 1 por día | 7 días | 8 días |
+| `prod/weekly/` | Domingos | 35 días | 36 días |
+| `prod/monthly/` | Día 1 | 365 días | 366 días |
+| `prod/predeploy/` | Manual | 29 días | 30 días |
 
 Los valores definitivos deben aprobarse según el tamaño real y las obligaciones del
 negocio. No se recomienda un bloqueo indefinido para datos personales porque impide atender
@@ -384,15 +421,15 @@ prueba de que el sistema pueda recuperarse**.
 - El workflow falla ante cualquier comando fallido.
 - El dump no puede ser cero bytes.
 - El artefacto cifrado debe existir y tener checksum.
-- El objeto remoto debe tener el tamaño esperado.
-- Un control diario debe alertar si el último backup exitoso supera 26 horas.
-- Los logs no deben revelar URLs con contraseña ni contenido del dump.
+- El backup debe restaurarse y verificarse antes de cifrarse.
+- El objeto descargado de R2 debe tener el mismo SHA-256 que el artefacto.
+- Los logs no deben revelar URLs con contraseña, contenido del dump ni cantidades de filas.
 
-### 11.2 Alertas iniciales
+### 11.2 Alertas
 
-En la primera versión bastan las notificaciones de fallo de GitHub Actions y una revisión
-operativa semanal. Posteriormente puede integrarse una notificación a Teams o correo sin
-modificar el mecanismo de respaldo.
+Un check de healthchecks.io (`progreso-prod-backup`, periodo 1 día, gracia 2 horas) actúa
+como dead man's switch: avisa por correo si el workflow reporta fallo o si no reporta éxito
+a tiempo (por ejemplo, porque GitHub no ejecutó el schedule).
 
 ### 11.3 Simulacros
 
@@ -414,7 +451,7 @@ modificar el mecanismo de respaldo.
 
 - Acciones de terceros fijadas por SHA completo.
 - `permissions: contents: read` como valor base.
-- Environment `production` con secretos separados y aprobación si la política lo requiere.
+- Environment `Backups`, limitado a `main`, con secretos separados del despliegue.
 - `timeout-minutes` y `concurrency` para evitar ejecuciones solapadas.
 - Dependencias con versiones exactas; nunca `latest`.
 - Archivos temporales fuera del workspace y borrados al terminar.
@@ -436,17 +473,17 @@ modificar el mecanismo de respaldo.
 
 ### Etapa 2 — automatización de producción
 
-- Crear `.github/workflows/backup-production.yml`.
-- Configurar secretos del Environment `production`.
-- Activar ejecución diaria y manual.
-- Configurar Lifecycle y Bucket Lock.
+- [x] Crear `.github/workflows/backup-production.yml`.
+- [x] Configurar el Environment `Backups`.
+- [ ] Activar ejecución diaria y manual (al llegar el workflow a `main`).
+- [x] Configurar Lifecycle y Bucket Lock.
 - Documentar `docs/runbooks/restore-production-backup.md`.
 
 **Salida:** backup nocturno cifrado, verificado y retenido.
 
 ### Etapa 3 — control operativo
 
-- Agregar alerta por antigüedad mayor a 26 horas.
+- [x] Alerta por fallo o ausencia de backup (healthchecks.io).
 - Programar simulacro trimestral.
 - Revisar consumo de R2 y GitHub Actions mensualmente.
 - Ajustar retención usando el crecimiento real.

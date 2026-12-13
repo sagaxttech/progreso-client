@@ -30,6 +30,7 @@
     "@angular/router": "^22.2.3",
     "@primeicons/angular": "8.0.2",
     "@primeuix/themes": "3.0.1",
+    "@sentry/browser": "11.27.0",
     "@supabase/supabase-js": "2.117.2",
     "chart.js": "4.5.1",
     "exceljs": "4.4.0",
