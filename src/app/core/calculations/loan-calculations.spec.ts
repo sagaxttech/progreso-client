@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { calculateLoanSummary, firstDueOn } from './loan-calculations';
+import { calculateLoanSummary, firstDueOn, futureLoanStartError } from './loan-calculations';
 
 describe('calculateLoanSummary', () => {
   it('matches the Postgres schedule when the installment ends in half a cent', () => {
@@ -52,5 +52,23 @@ describe('firstDueOn', () => {
 
   it('preserves invalid input so the form validation can report it', () => {
     expect(firstDueOn('', 'daily')).toBe('');
+  });
+});
+
+describe('futureLoanStartError', () => {
+  it('accepts today and earlier days, whose cash days already exist', () => {
+    expect(futureLoanStartError('2026-12-12', '2026-12-12')).toBeUndefined();
+    expect(futureLoanStartError('2026-12-11', '2026-12-12')).toBeUndefined();
+  });
+
+  it('rejects a start date after today', () => {
+    expect(futureLoanStartError('2026-12-13', '2026-12-12')).toEqual({
+      kind: 'futureDate',
+      message: 'La fecha del préstamo no puede ser posterior a hoy.',
+    });
+  });
+
+  it('leaves an empty date to the required validation', () => {
+    expect(futureLoanStartError('', '2026-12-12')).toBeUndefined();
   });
 });

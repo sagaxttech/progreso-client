@@ -48,11 +48,8 @@ import {
   PaymentMethodFilter,
   PaymentStatusFilter,
 } from '../../../core/calculations/loan-detail-filtering';
-import {
-  calculateLoanSummary,
-  firstDueOn,
-  toDateInput,
-} from '../../../core/calculations/loan-calculations';
+import { calculateLoanSummary, firstDueOn } from '../../../core/calculations/loan-calculations';
+import { currentLimaDate } from '../../../core/calculations/date-time';
 import { newOperationId } from '../../../core/calculations/operation-id';
 import { CreateCollectorLoanResult } from '../../../core/models/collector-portfolio.model';
 import { CorrectionRequestType } from '../../../core/models/correction-request.model';
@@ -112,6 +109,7 @@ interface RenewFormModel {
   interestRate: number;
   frequency: LoanFrequency;
   installmentCount: number;
+  /** Always today in Lima: collectors only register loans dated today. */
   startedOn: string;
 }
 
@@ -120,7 +118,7 @@ const emptyRenewModel = (principal = 100): RenewFormModel => ({
   interestRate: 20,
   frequency: 'daily',
   installmentCount: 24,
-  startedOn: toDateInput(new Date()),
+  startedOn: currentLimaDate(),
 });
 
 interface CreateLoanFormModel {
@@ -128,6 +126,7 @@ interface CreateLoanFormModel {
   interestRate: number;
   frequency: LoanFrequency;
   installmentCount: number;
+  /** Always today in Lima: collectors only register loans dated today. */
   startedOn: string;
 }
 
@@ -136,7 +135,7 @@ const emptyCreateLoanModel = (): CreateLoanFormModel => ({
   interestRate: 20,
   frequency: 'daily',
   installmentCount: 24,
-  startedOn: toDateInput(new Date()),
+  startedOn: currentLimaDate(),
 });
 
 type TagSeverity = 'success' | 'warn' | 'danger' | 'secondary' | 'info';
@@ -383,7 +382,6 @@ export default class ClientDetail implements OnChanges {
     min(path.interestRate, 0, { message: 'La tasa no puede ser negativa.' });
     min(path.installmentCount, 1, { message: 'Debe existir al menos una cuota.' });
     max(path.installmentCount, 32767, { message: 'La cantidad de cuotas es demasiado alta.' });
-    required(path.startedOn, { message: 'Seleccioná la fecha del préstamo.' });
     validate(path.principal, ({ valueOf }) => {
       const minPrincipal = this.loan()?.balance ?? 0;
       return valueOf(path.principal) >= minPrincipal
@@ -450,7 +448,6 @@ export default class ClientDetail implements OnChanges {
     min(path.interestRate, 0, { message: 'La tasa no puede ser negativa.' });
     min(path.installmentCount, 1, { message: 'Debe existir al menos una cuota.' });
     max(path.installmentCount, 32767, { message: 'La cantidad de cuotas es demasiado alta.' });
-    required(path.startedOn, { message: 'Seleccioná la fecha del préstamo.' });
     validate(path.installmentCount, ({ valueOf }) => {
       const summary = calculateLoanSummary(
         valueOf(path.principal),

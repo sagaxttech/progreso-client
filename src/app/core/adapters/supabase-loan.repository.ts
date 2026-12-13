@@ -1016,6 +1016,7 @@ export class SupabaseLoanRepository implements LoanRepository {
 
   private toAppError(error: unknown, fallbackMessage: string): AppError {
     const code = this.errorCode(error);
+    const message = this.errorMessage(error);
 
     if (code === '42501') {
       return new AppError(
@@ -1026,9 +1027,7 @@ export class SupabaseLoanRepository implements LoanRepository {
     }
 
     if (
-      this.errorMessage(error).includes(
-        'Cannot register cash movements once the cash closure has been validated',
-      )
+      message.includes('Cannot register cash movements once the cash closure has been validated')
     ) {
       return new AppError(
         'VALIDATION',
@@ -1037,8 +1036,24 @@ export class SupabaseLoanRepository implements LoanRepository {
       );
     }
 
+    if (message.includes('Loan start date cannot be in the future')) {
+      return new AppError(
+        'VALIDATION',
+        'La fecha del préstamo no puede ser posterior a hoy.',
+        error,
+      );
+    }
+
+    if (message.includes('Collectors can only register loans dated today')) {
+      return new AppError(
+        'VALIDATION',
+        'Solo podés registrar préstamos con la fecha de hoy. Si se entregó otro día, pedile al administrador que lo registre.',
+        error,
+      );
+    }
+
     if (code === '22023' || code === '23505') {
-      return new AppError('VALIDATION', this.errorMessage(error) || fallbackMessage, error);
+      return new AppError('VALIDATION', message || fallbackMessage, error);
     }
 
     return new AppError('SUPABASE_RPC', fallbackMessage, error);

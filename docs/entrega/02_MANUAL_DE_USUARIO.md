@@ -6,8 +6,8 @@
 |---|---|
 | Organización cliente | ______________________________ |
 | Versión del sistema | ______________________________ |
-| Versión del manual | 0.11 |
-| Fecha | 3 de diciembre de 2026 |
+| Versión del manual | 0.13 |
+| Fecha | 12 de diciembre de 2026 |
 | Elaborado por | Equipo TI |
 | Revisado por | ______________________________ |
 | Aprobado por | ______________________________ |
@@ -33,6 +33,8 @@
 | 0.9 | 10/12/2026 | Se incorporan la **Fecha del pago** al registrar pagos desde la administración, la anulación descontada en la caja del día del pago y el cierre de caja con montos netos de anulaciones | Equipo TI |
 | 0.10 | 11/12/2026 | Se incorpora la anulación directa de un préstamo desde su detalle, reservada al administrador, que reactiva el préstamo anterior al anular una renovación y cierra sus solicitudes pendientes. Aprobar una solicitud de anulación de préstamo también queda reservado al administrador | Equipo TI |
 | 0.11 | 12/12/2026 | En **Cobranza de hoy**, **Cobrado** incluye los pagos que terminan de pagar un préstamo o se hacen antes de renovarlo, y coincide con el cierre de caja. La meta del día ya no baja cuando un cliente termina de pagar o renueva | Equipo TI |
+| 0.12 | 12/12/2026 | Se incorpora **Auditoría** (ADM-10) para consultar quién registró o cambió cada dato, cuándo y por qué. **Roles y permisos** y el horario de cobradores pasan a funciones no disponibles, porque ya no están en el menú. Se completan los indicadores del Dashboard. Primera edición en Word | Equipo TI |
+| 0.13 | 12/12/2026 | Cada préstamo cuenta en la caja de su **fecha del préstamo**, no del día en que se registró. El cobrador solo registra préstamos con la fecha de hoy; uno de otro día lo registra el administrador o el supervisor. No se aceptan fechas futuras. Cambiar la fecha de un préstamo lleva su desembolso a la caja de la nueva fecha | Equipo TI |
 
 ### 1.2 Objetivo
 
@@ -52,11 +54,11 @@ Se documentan las funciones operativas disponibles en la aplicación actual:
 - control diario con exportación CSV, Excel y PDF;
 - analíticas por período y por cobrador;
 - estado de cuenta del préstamo en PDF, imagen o texto, para descargar, compartir o enviar por WhatsApp al cliente;
-- roles y permisos de acceso, y horario de ingreso de los cobradores;
+- auditoría de lo que se registra o cambia: quién, cuándo y por qué;
 - solicitudes de viático y gastos, envío y validación del cierre de caja;
 - cierre de sesión y prácticas de seguridad.
 
-No se enseñan como disponibles la importación masiva desde Excel, las fotografías del cliente o DNI, la consulta automática de identidad ni la pantalla de Auditoría. Esta última aparece en el menú, pero permanece **en construcción**.
+No se enseñan como disponibles la importación masiva desde Excel, las fotografías del cliente o DNI, la consulta automática de identidad ni la configuración de roles, permisos y horario de los cobradores (ver sección 12).
 
 ---
 
@@ -84,13 +86,13 @@ No se enseñan como disponibles la importación masiva desde Excel, las fotograf
 
 - Navegador actualizado con acceso a Internet.
 - Credenciales asignadas por la organización.
-- Para cobradores, acceso dentro del horario permitido. Por defecto es desde las **07:00 inclusive hasta antes de las 20:00**, hora de Lima; el administrador del sistema puede modificarlo (ver **ADM-10**).
+- Para cobradores, acceso dentro del horario permitido. Por defecto es desde las **07:00 inclusive hasta antes de las 20:00**, hora de Lima. Para cambiarlo, solicítelo a soporte técnico (ver sección 12).
 - Permiso del navegador para descargar archivos cuando se utilicen exportaciones.
 - Uso de un dispositivo protegido con bloqueo de pantalla.
 
 Los administradores y supervisores no tienen restricción horaria. La aplicación es web y no necesita una aplicación móvil nativa. Opcionalmente puede instalarse en la pantalla de inicio del celular o de la computadora para abrirla como una aplicación (ver **GEN-06**); igual necesita conexión a Internet.
 
-### 3.2 Roles y permisos
+### 3.2 Qué puede hacer cada rol
 
 | Operación | Administrador | Supervisor | Cobrador |
 |---|:---:|:---:|:---:|
@@ -103,9 +105,9 @@ Los administradores y supervisores no tienen restricción horaria. La aplicació
 | Revisar solicitudes de corrección | Sí | Sí, salvo aprobar la anulación de un préstamo | No |
 | Consultar y exportar control diario global | Sí | Sí | No |
 | Consultar Analíticas | Sí | Sí | No |
+| Consultar Auditoría | Sí | Sí | No |
 | Anular uno o varios pagos de un préstamo | Sí | Sí | No; envía una solicitud |
 | Anular un préstamo sin pagos vigentes | Solo con el rol de administrador del sistema | No | No; envía una solicitud |
-| Crear roles, asignarlos y cambiar el horario de cobradores | Solo con el rol de administrador del sistema | No; solo consulta | No |
 | Validar cierres de caja | Sí | Sí | No |
 | Enviar su propio cierre | No aplica | No aplica | Sí |
 
@@ -304,12 +306,13 @@ Antes de enviarlo, confirme que el número o contacto de destino pertenece al cl
 **Prerrequisitos:** Sesión de administrador.
 
 1. Seleccione **Dashboard**.
-2. Revise los indicadores: total a cobrar, total cobrado, saldo pendiente, morosidad mayor a diez días, clientes activos y cobradores.
-3. Consulte los gráficos de recuperación y distribución de riesgo.
-4. En **Rendimiento de cobradores**, busque por nombre o DNI si es necesario.
+2. Revise los indicadores: capital prestado, total a cobrar, total cobrado, saldo pendiente, morosidad mayor a diez días, clientes activos, préstamos pagados y cobradores. Muestran la situación actual, con el corte indicado en la parte superior.
+3. Consulte los gráficos de recuperación de cartera y de distribución de clientes por riesgo.
+4. En **Rendimiento de cobradores**, busque por nombre o DNI, o filtre por **Atrasos**, si es necesario.
 5. Seleccione **Ver cartera** en el cobrador requerido.
+6. Para analizar lo ocurrido en un período, seleccione **Ver análisis detallado**, que abre **Analíticas** (**ADM-09**).
 
-**Resultado esperado:** se abre Clientes con el filtro del cobrador aplicado.
+**Resultado esperado:** al seleccionar **Ver cartera** se abre Clientes con el filtro del cobrador aplicado.
 
 > **CAPTURA 4 — Dashboard administrativo.** Capturar en 1440 × 900 con indicadores, gráficos y rendimiento de cobradores usando datos ficticios. Archivo previsto: `docs/entrega/assets/manual/administrador/04-dashboard.png`.
 
@@ -366,7 +369,7 @@ El DNI no puede modificarse porque identifica el acceso. Un cobrador con cliente
 
 1. Abra **Préstamos** y seleccione **Nuevo préstamo**.
 2. Seleccione el cliente.
-3. Ingrese capital, tasa de interés, frecuencia, cantidad de cuotas y fecha del préstamo.
+3. Ingrese capital, tasa de interés, frecuencia, cantidad de cuotas y fecha del préstamo. La fecha es hoy por defecto. Si el préstamo se entregó otro día, elija ese día: el desembolso cuenta en la caja de esa fecha. No se aceptan fechas futuras ni días cuyo cierre de caja ya fue validado.
 4. Revise el resumen calculado: total, cuota base y primer pago.
 5. Seleccione **Crear préstamo**.
 6. Use los filtros por estado, cobrador o frecuencia para localizarlo.
@@ -384,10 +387,10 @@ El DNI no puede modificarse porque identifica el acceso. Un cobrador con cliente
 
 1. Para cobrar, seleccione **Registrar pago**, indique monto, medio de pago, fecha del pago y observación, y confirme. La fecha es hoy por defecto. Si el cliente pagó otro día, elija ese día: el cobro cuenta en la caja de esa fecha. No se aceptan fechas futuras, anteriores al inicio del préstamo ni días cuyo cierre de caja ya fue validado.
 2. Verifique el monto aplicado y el nuevo saldo mostrado por el sistema.
-3. Para corregir datos del préstamo, seleccione **Editar préstamo**, cambie los campos permitidos, elija una justificación y guarde. La edición solo se bloquea mientras exista al menos un pago vigente; si todos los pagos fueron anulados, el préstamo vuelve a ser editable (el historial anulado se conserva).
+3. Para corregir datos del préstamo, seleccione **Editar préstamo**, cambie los campos permitidos, elija una justificación y guarde. La edición solo se bloquea mientras exista al menos un pago vigente; si todos los pagos fueron anulados, el préstamo vuelve a ser editable (el historial anulado se conserva). Si cambia la fecha del préstamo, el desembolso pasa a la caja de la nueva fecha; no se acepta una fecha futura ni un día cuyo cierre de caja ya fue validado.
 4. Para anular un pago, ubíquelo en el historial, seleccione **Anular pago**, elija el motivo y confirme. La fila original se conserva con su estado. La anulación se descuenta de la caja del día en que se registró el pago; si ese día ya tiene el cierre validado, se descuenta en la caja del día de la anulación como **Ajuste de días validados**.
 5. Para anular varios pagos del mismo préstamo a la vez, marque la casilla de cada pago (o **Seleccionar todos los pagos vigentes**), revise el contador, el total y cuántos pagos quedarán vigentes, y seleccione **Anular seleccionados**. Escriba un motivo único y confirme. El máximo es de **100 pagos por operación** y la operación es atómica: se anulan todos o ninguno.
-6. Para renovar, seleccione **Renovar préstamo**, complete las nuevas condiciones y revise el resumen antes de confirmar. El sistema incorpora el saldo pendiente cuando corresponde.
+6. Para renovar, seleccione **Renovar préstamo**, complete las nuevas condiciones y revise el resumen antes de confirmar. El sistema incorpora el saldo pendiente cuando corresponde. Si la renovación se hizo otro día, elija ese día: el efectivo entregado cuenta en la caja de esa fecha.
 7. Para anular un préstamo registrado por error, seleccione **Anular préstamo**. Esta opción solo aparece para el administrador con el rol de administrador del sistema. Si el préstamo tiene pagos vigentes, el sistema lo indica y ofrece **Anular los pagos primero**, que abre la anulación de todos ellos (paso 5); después vuelva a seleccionar **Anular préstamo**. Revise lo que el sistema calcula antes de confirmar: cuánto vuelve, a la caja de qué cobrador y en qué día, cómo queda el préstamo anterior si es una renovación y qué solicitudes pendientes se cerrarán. Elija el motivo y confirme.
 
 **Resultado esperado:** saldos, cronograma y estado se actualizan de manera trazable; ninguna corrección borra el historial financiero. Si se anulan todos los pagos de un préstamo que estaba pagado, este vuelve a estar activo con su saldo completo.
@@ -452,7 +455,7 @@ Un préstamo anulado tampoco se borra:
 1. Abra **Cierre de caja** y seleccione la fecha.
 2. Seleccione un cobrador.
 3. Si corresponde, registre la apertura del día.
-4. Revise cobranza, desembolsos, viáticos y gastos. Los montos ya descuentan los pagos y préstamos anulados de ese día (nota **Anulados**). Si aparece **Ajuste de días validados**, corresponde a anulaciones de días cuyo cierre ya estaba validado.
+4. Revise cobranza, desembolsos, viáticos y gastos. Los desembolsos son los préstamos con fecha de ese día, aunque se hayan registrado después. Los montos ya descuentan los pagos y préstamos anulados de ese día (nota **Anulados**). Si aparece **Ajuste de días validados**, corresponde a anulaciones de días cuyo cierre ya estaba validado.
 5. Apruebe o rechace solicitudes pendientes de viático o gasto. Para rechazar, registre el motivo.
 6. Cuando el cobrador haya enviado su cierre, compare esperado, entregado y diferencia.
 7. Seleccione **Validar cierre**, agregue la observación necesaria y confirme.
@@ -494,37 +497,42 @@ Un préstamo anulado tampoco se borra:
 
 > **CAPTURA 22 — Rendimiento por cobrador.** Capturar la tabla comparativa con el botón Ver solo visible. Archivo previsto: `docs/entrega/assets/manual/administrador/22-analiticas-cobradores.png`.
 
-### ADM-10 — Administrar roles, asignaciones y horario de cobradores
+### ADM-10 — Consultar la auditoría
 
-**Rol:** Administrador con el rol de administrador del sistema (el supervisor solo consulta).  
-**Objetivo:** Definir qué puede hacer cada usuario administrativo y en qué horario pueden operar los cobradores.  
-**Prerrequisitos:** Rol de administrador del sistema para modificar; un motivo claro para cada cambio.
+**Rol:** Administrador y supervisor.  
+**Objetivo:** Saber quién registró o cambió un dato, cuándo y por qué; por ejemplo, para responder un reclamo sobre los pagos de un cliente.  
+**Prerrequisitos:** Permiso de consulta de Auditoría.
 
-**Conceptos:** los administradores y supervisores tienen exactamente **un rol de acceso** que determina los menús y acciones disponibles. Los cobradores no usan roles configurables. Existen dos roles reservados que no se editan: **Administrador del sistema** (todo) y **Supervisor por defecto** (equivale a lo que el supervisor ya podía hacer). Los roles personalizados no pueden incluir acciones restringidas.
+1. Abra **Auditoría** desde el menú. Se muestran los eventos de los últimos siete días, del más reciente al más antiguo.
+2. Para cambiar el período, ajuste **Desde** y **Hasta**. Las fechas y horas son de Lima, y el rango puede abarcar hasta 10 años.
+3. Si lo necesita, filtre por **Categoría** (Clientes, Préstamos, Pagos, Caja, Solicitudes, Usuarios o Roles y permisos) o por **Usuario**, la persona que hizo el registro o el cambio.
+4. Para seguir a un cliente, escriba su DNI o su nombre en **Cliente** y seleccione **Buscar**. **Limpiar filtros** vuelve a la vista inicial.
+5. Revise cada evento: fecha y hora, usuario y su rol, acción, sobre quién o qué trata, monto y motivo. Use la paginación del pie para ver más eventos.
+6. Seleccione **Ver detalle** para ver los **Cambios** campo por campo, con su valor **Antes** y **Después**. Si el evento corresponde a un préstamo, **Ver préstamo** abre su detalle.
 
-*Crear o editar un rol*
+Desde el detalle de un préstamo, el botón **Ver historial** abre la auditoría de ese cliente de los últimos 365 días.
 
-1. Abra **Roles y permisos** y, en la sección **Roles**, seleccione **Crear rol** o edite un rol personalizado.
-2. Escriba el nombre y la descripción.
-3. Marque los permisos por módulo. Al elegir una acción, el sistema habilita también la consulta de ese módulo. Las acciones sensibles se identifican con una advertencia y las restringidas no se pueden asignar.
-4. Escriba el **Motivo del cambio** y seleccione **Guardar cambios**. El botón permanece deshabilitado si no hay cambios reales.
+**Cómo leer la auditoría:**
 
-*Asignar un rol*
+- La auditoría solo se consulta: no permite modificar ni borrar eventos.
+- Cuando el usuario figura como **Sistema**, el cambio lo hizo un proceso automático, no una persona.
+- Las cuotas o asignaciones de pago que cambian en una misma operación aparecen como un solo evento; el detalle indica cuántos **Registros afectados** tuvo.
+- De los gastos y viáticos se conocen la solicitud y su última revisión (aprobación o rechazo).
 
-1. Abra la sección **Asignaciones** y busque al usuario por nombre o DNI.
-2. Elija el nuevo rol de acceso y confirme con un motivo. No es posible asignarse un rol a uno mismo.
+**Resultado esperado:** se identifica quién hizo cada registro o cambio, cuándo y con qué motivo, sin modificar ningún dato.
 
-*Cambiar el horario de cobradores*
+**Problemas frecuentes:**
 
-1. Abra la sección **Horario de cobradores**.
-2. Indique la hora de **Inicio (incluyente)** y de **Fin (excluyente)**; el inicio debe ser anterior al fin. La zona horaria es siempre America/Lima.
-3. Escriba el motivo y seleccione **Guardar horario**.
+| Situación | Acción recomendada |
+|---|---|
+| "No hay eventos para los filtros seleccionados." | Amplíe el rango de fechas o quite algún filtro |
+| "La fecha final no puede ser anterior a la inicial." | Corrija **Desde** o **Hasta** |
+| "El rango de fechas no puede superar los 10 años." | Elija un período más corto |
+| Aparece un aviso de error al cargar | Seleccione **Reintentar**. Si persiste, revise la conexión |
 
-**Resultado esperado:** el cambio queda registrado con responsable, fecha y motivo. Los usuarios afectados deben **volver a iniciar sesión** para que el cambio se aplique. Si no tiene permiso para una acción, el sistema la oculta o lo redirige a **Sin acceso**.
+> **CAPTURA 31 — Auditoría.** Capturar en 1440 × 900 los filtros y la tabla de eventos con datos ficticios. Archivo previsto: `docs/entrega/assets/manual/administrador/31-auditoria.png`.
 
-> **CAPTURA 23 — Roles y permisos.** Capturar la lista de roles y el formulario de permisos por módulo de un rol personalizado ficticio. Archivo previsto: `docs/entrega/assets/manual/administrador/23-roles-permisos.png`.
-
-> **CAPTURA 24 — Horario de cobradores.** Capturar la sección con inicio, fin, motivo y el horario actual. Archivo previsto: `docs/entrega/assets/manual/administrador/24-horario-cobradores.png`.
+> **CAPTURA 32 — Detalle de un evento de auditoría.** Capturar el detalle de la anulación de un pago ficticio, con su motivo y los cambios antes y después. Archivo previsto: `docs/entrega/assets/manual/administrador/32-auditoria-detalle.png`.
 
 ---
 
@@ -539,10 +547,10 @@ El supervisor comparte las pantallas operativas de administración, pero **no cr
 **Prerrequisitos:** Sesión de supervisor.
 
 1. Revise el **Dashboard** y abra una cartera desde **Ver cartera**.
-2. Consulte Clientes y Préstamos con sus filtros, y la pantalla **Analíticas** siguiendo **ADM-09**.
+2. Consulte Clientes y Préstamos con sus filtros, **Analíticas** siguiendo **ADM-09** y **Auditoría** siguiendo **ADM-10**.
 3. Registre clientes, préstamos o pagos solo cuando la operación haya sido autorizada por el negocio.
 4. Para una edición, anulación de pagos (individual o múltiple) o renovación, siga el procedimiento **ADM-05** y registre siempre la justificación. La anulación de un préstamo la realiza el administrador.
-5. No modifique la asignación de cartera ni gestione credenciales. En **Roles y permisos** solo puede consultar; los cambios los realiza el administrador del sistema.
+5. No modifique la asignación de cartera ni gestione credenciales.
 
 **Resultado esperado:** la operación queda registrada con el usuario supervisor y la cartera conserva su asignación autorizada.
 
@@ -595,7 +603,7 @@ El supervisor comparte las pantallas operativas de administración, pero **no cr
 3. Si aparece **¿Es este cliente?**, alguien de su cartera tiene el mismo nombre, el mismo teléfono o un DNI con un solo dígito distinto.
    - Si es la misma persona, seleccione **Ver cliente** y renueve o cree el préstamo desde su ficha.
    - Si es otra persona, escriba el motivo en **Motivo para registrarlo igual**.
-4. Complete capital, tasa, frecuencia, cantidad de cuotas y fecha del préstamo.
+4. Complete capital, tasa, frecuencia y cantidad de cuotas. La fecha del préstamo es siempre la de hoy. Si el préstamo se entregó otro día, no lo registre: pida al administrador que lo registre con su fecha.
 5. Revise el resumen calculado y la fecha del primer cobro.
 6. Seleccione **Registrar cliente**.
 
@@ -660,9 +668,9 @@ El supervisor comparte las pantallas operativas de administración, pero **no cr
 **Prerrequisitos:** Cliente de la cartera; operación permitida por su estado financiero.
 
 1. Abra el cliente.
-2. Si no tiene préstamo activo, seleccione **Crear nuevo préstamo**.
+2. Si no tiene préstamo activo, seleccione **Crear préstamo**.
 3. Si cumple las condiciones de renovación, seleccione **Renovar préstamo**.
-4. Complete capital, tasa, frecuencia, cuotas y fecha.
+4. Complete capital, tasa, frecuencia y cuotas. La fecha es siempre la de hoy; un préstamo o una renovación de otro día lo registra el administrador.
 5. Revise el total, cuota, fecha de inicio y, en una renovación, el saldo incorporado y el efectivo a entregar.
 6. Confirme una sola vez.
 
@@ -674,7 +682,7 @@ El supervisor comparte las pantallas operativas de administración, pero **no cr
 **Objetivo:** Informar movimientos del día y declarar el efectivo entregado.  
 **Prerrequisitos:** Jornada abierta y cierre todavía no enviado.
 
-1. Abra **Cierre de caja** y revise el efectivo esperado y el detalle del día. Lo cobrado ya descuenta los pagos anulados de ese día.
+1. Abra **Cierre de caja** y revise el efectivo esperado y el detalle del día. Lo cobrado ya descuenta los pagos anulados de ese día, y los préstamos son los que tienen fecha de ese día.
 2. Para un viático, seleccione **Solicitar viático**, indique monto y justificación, y envíe. Solo puede existir una solicitud pendiente a la vez.
 3. Para un gasto operativo, seleccione **Solicitar gasto**, elija la categoría, indique monto y descripción, y envíe.
 4. Consulte si las solicitudes están pendientes, aprobadas o rechazadas. Lea el motivo si fueron rechazadas.
@@ -708,6 +716,7 @@ La campana informa nuevas solicitudes para administradores y supervisores, y res
 | Botón Guardar deshabilitado | Faltan campos válidos o no existe un cambio real | Revise los campos; no fuerce un guardado innecesario |
 | No hay resultados | Los filtros no coinciden con registros | Limpie o ajuste búsqueda, estado, cobrador o fecha |
 | Sesión vencida o acceso no autorizado | La sesión perdió vigencia o el rol no permite la operación | Inicie sesión nuevamente; si persiste, contacte a soporte |
+| Pantalla **Sin acceso** | Su rol de acceso no incluye esa pantalla | Vuelva al menú; si necesita la pantalla, solicite el acceso al administrador |
 | Error de conexión | No se pudo comunicar con el servicio | Verifique Internet y reintente; no duplique pagos o cierres |
 | Cliente con préstamo vigente | La regla permite un solo préstamo activo | Abra el préstamo actual o use renovación cuando corresponda |
 | Hay clientes parecidos ya registrados | Otro cliente tiene el mismo nombre, el mismo teléfono o un DNI con un dígito distinto | Revise **¿Es este cliente?**; si es otra persona, escriba el motivo para registrarlo igual |
@@ -715,6 +724,8 @@ La campana informa nuevas solicitudes para administradores y supervisores, y res
 | Cliente restringido por atraso | Supera cinco días acumulados de atraso | Registre los pagos pendientes; el estado se regulariza automáticamente |
 | Cierre con diferencia | Lo entregado no coincide con lo esperado | Revise movimientos y escriba una observación antes de enviar o validar |
 | Operación de día validado no permitida | El día financiero ya fue cerrado | No intente modificarlo; escale el caso con evidencia a soporte |
+| La fecha del préstamo no puede ser posterior a hoy | Se eligió un día futuro para el préstamo | Elija hoy o el día en que se entregó el dinero |
+| Solo podés registrar préstamos con la fecha de hoy | El cobrador intentó registrar un préstamo de otro día | Pida al administrador que lo registre con su fecha |
 
 Ante una pantalla congelada, no presione varias veces el botón de confirmación. Espere, verifique la conexión y compruebe el resultado antes de reintentar.
 
@@ -749,8 +760,14 @@ No. El pago se anula mediante un flujo trazable. El cobrador envía una solicitu
 **¿Se puede borrar un préstamo registrado por error?**  
 No. El administrador lo anula desde su detalle (**ADM-05**), después de anular sus pagos vigentes. El préstamo queda en el historial como Anulado y el desembolso vuelve a la caja del cobrador.
 
+**¿Cómo sé quién registró, anuló o cambió un pago?**  
+En **Auditoría** (**ADM-10**), busque al cliente por DNI o nombre. Cada evento muestra el usuario, la fecha y hora y el motivo; **Ver detalle** muestra los valores antes y después. Desde el detalle del préstamo, **Ver historial** abre directamente la auditoría de ese cliente.
+
 **¿Por qué no puedo renovar?**  
 El cliente puede tener una restricción por atraso, una operación pendiente o condiciones que impiden la renovación. Revise el mensaje mostrado en su ficha.
+
+**¿Por qué un préstamo registrado hoy no aparece en el cierre de caja de hoy?**  
+Porque su fecha es de otro día. Cada préstamo cuenta en la caja de su fecha del préstamo, igual que un pago cuenta en la caja de su fecha del pago. Así el cierre de cada día coincide con lo que realmente se entregó ese día.
 
 **¿Qué información debo enviar a soporte?**  
 Indique fecha y hora, rol, módulo, acción realizada, mensaje exacto y una captura sin PIN ni información personal innecesaria. No envíe credenciales.
@@ -767,7 +784,7 @@ Indique fecha y hora, rol, módulo, acción realizada, mensaje exacto y una capt
 
 ## 12. Funciones no disponibles en esta versión
 
-- **Auditoría:** la opción de menú existe, pero la pantalla está en construcción. No debe utilizarse como evidencia ni enseñarse como módulo operativo.
+- **Roles y permisos y horario de cobradores:** la opción no está en el menú en esta versión. Para crear o cambiar un rol de acceso, asignarlo a un usuario o cambiar el horario de ingreso de los cobradores, solicítelo a soporte técnico.
 - **Importación masiva desde Excel o CSV:** no está disponible como proceso de carga en la interfaz.
 - **Fotografías de identificación o del cliente:** no forman parte del flujo operativo actual.
 - **Consulta automática de identidad:** no existe integración activa con fuentes externas.
@@ -789,6 +806,7 @@ Indique fecha y hora, rol, módulo, acción realizada, mensaje exacto y una capt
 | Renovación | Nuevo préstamo relacionado con el anterior e incorporando saldo cuando corresponde |
 | Corrección | Cambio trazable que conserva el registro original y su motivo |
 | Cierre de caja | Comparación diaria entre efectivo esperado y entregado |
+| Desembolso | Efectivo entregado al cliente al crear o renovar un préstamo; cuenta en la caja de la fecha del préstamo |
 | Viático | Efectivo autorizado para apoyar la operación del cobrador |
 | Gasto operativo | Salida declarada por el cobrador y sujeta a aprobación |
 | Fecha de corte | Día hasta el cual se calcula un reporte |
@@ -798,6 +816,7 @@ Indique fecha y hora, rol, módulo, acción realizada, mensaje exacto y una capt
 | Por cobrar | Suma de las cuotas que vencen dentro del período elegido en Analíticas |
 | Pendiente del período | Parte del Por cobrar que no se había cobrado al último día del período |
 | Anulación | Reversión trazable de un pago o de un préstamo que conserva el registro original y su motivo |
+| Auditoría | Registro de quién creó o cambió cada dato, cuándo y con qué motivo |
 
 ---
 
@@ -817,27 +836,27 @@ Indique fecha y hora, rol, módulo, acción realizada, mensaje exacto y una capt
 
 - [ ] Consulta indicadores y abre la cartera de un cobrador.
 - [ ] Crea un cobrador y explica el manejo seguro del PIN temporal.
-- [ ] Registra un cliente y un préstamo.
+- [ ] Registra un cliente y un préstamo, incluido uno entregado otro día, y explica en qué caja cuenta.
 - [ ] Registra y anula un pago con motivo, y anula varios pagos a la vez.
 - [ ] Anula un préstamo registrado por error y explica qué pasa con la caja y con el préstamo anterior de una renovación.
 - [ ] Resuelve una solicitud de corrección.
 - [ ] Exporta el Control diario con filtros.
 - [ ] Consulta Analíticas por período y por cobrador.
 - [ ] Explica la diferencia entre Por cobrar, Pendiente del período y Cobranza recibida.
-- [ ] Crea un rol, lo asigna y cambia el horario de cobradores con motivo.
+- [ ] Busca en Auditoría quién registró o anuló un pago de un cliente y revisa sus valores antes y después.
 - [ ] Revisa viáticos, gastos y valida un cierre.
 
 ### Supervisor
 
 - [ ] Distingue sus permisos de los del administrador.
 - [ ] Supervisa carteras sin gestionar accesos de usuarios.
-- [ ] Consulta Analíticas y revisa Roles y permisos sin modificarlos.
+- [ ] Consulta Analíticas y Auditoría.
 - [ ] Resuelve solicitudes y valida cierres con una justificación suficiente.
 
 ### Cobrador
 
 - [ ] Organiza la ruta mediante filtros y búsqueda.
-- [ ] Registra un cliente con su primer préstamo.
+- [ ] Registra un cliente con su primer préstamo y sabe que un préstamo de otro día lo registra el administrador.
 - [ ] Registra un pago y verifica el nuevo saldo.
 - [ ] Envía una solicitud de corrección y consulta la respuesta.
 - [ ] Solicita viático o gasto y envía su cierre.
@@ -874,14 +893,16 @@ Todas las capturas deben usar datos ficticios, ocultar PIN y evitar nombres o do
 | 20 | Administrador | Diálogo Anular pagos seleccionados | 1440 × 900 | `docs/entrega/assets/manual/administrador/20-anular-pagos-seleccionados.png` |
 | 21 | Administrador | Analíticas con período y totales | 1440 × 900 | `docs/entrega/assets/manual/administrador/21-analiticas-totales.png` |
 | 22 | Administrador | Analíticas, rendimiento por cobrador | 1440 × 900 | `docs/entrega/assets/manual/administrador/22-analiticas-cobradores.png` |
-| 23 | Administrador | Roles y permisos, roles y formulario | 1440 × 900 | `docs/entrega/assets/manual/administrador/23-roles-permisos.png` |
-| 24 | Administrador | Horario de cobradores | 1440 × 900 | `docs/entrega/assets/manual/administrador/24-horario-cobradores.png` |
 | 25 | Administrador | Estado de cuenta en el detalle del préstamo | 1440 × 900 | `docs/entrega/assets/manual/general/25-estado-cuenta-admin.png` |
 | 26 | Cobrador | Estado de cuenta y menú de compartir del dispositivo | 360 × 800 | `docs/entrega/assets/manual/general/26-estado-cuenta-cobrador-mobile.png` |
 | 27 | Administrador | Historial de préstamos del cliente | 1440 × 900 | `docs/entrega/assets/manual/general/27-historial-prestamos-admin.png` |
 | 28 | General | Menú de Chrome con Instalar aplicación e ícono en la pantalla de inicio | 360 × 800 | `docs/entrega/assets/manual/general/28-instalar-android.png` |
 | 29 | General | Menú Compartir de Safari con Agregar a pantalla de inicio | 393 × 852 | `docs/entrega/assets/manual/general/29-instalar-iphone.png` |
 | 30 | Administrador | Diálogo Anular préstamo de una renovación sin pagos | 1440 × 900 | `docs/entrega/assets/manual/administrador/30-anular-prestamo.png` |
+| 31 | Administrador | Auditoría con filtros y eventos | 1440 × 900 | `docs/entrega/assets/manual/administrador/31-auditoria.png` |
+| 32 | Administrador | Detalle de un evento de auditoría con cambios antes y después | 1440 × 900 | `docs/entrega/assets/manual/administrador/32-auditoria-detalle.png` |
+
+Las capturas 23 (Roles y permisos) y 24 (Horario de cobradores) se retiraron en la versión 0.12, porque esa pantalla no está en el menú.
 
 ### Criterios de aceptación de las capturas
 

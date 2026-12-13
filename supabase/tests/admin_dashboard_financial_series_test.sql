@@ -20,30 +20,54 @@ insert into public.profiles (id, dni, full_name, role, active) values
   ('f1000000-0000-0000-0000-000000000002', '93000002', 'Financial Series Supervisor', 'supervisor', true),
   ('f1000000-0000-0000-0000-000000000003', '93000003', 'Financial Series Collector', 'collector', true);
 
--- The local test database includes seed ledger rows. Capture the aggregate baseline so the
--- boundary assertions verify only this test's contribution instead of depending on seed totals.
+-- The local test database includes seed ledger rows, dated relative to the day the seed was
+-- loaded: loans count on their start date, so any bucket of the reference period can hold seed
+-- activity. Capture every bucket before the fixtures, so the assertions read only this test's
+-- contribution instead of depending on the seed or on the day CI runs.
 create temporary table financial_series_baseline (
   granularity text not null,
   bucket_start date not null,
-  loan_disbursements numeric(12,2) not null
+  collected_amount numeric(12,2) not null,
+  interest_collected numeric(12,2) not null,
+  loan_disbursements numeric(12,2) not null,
+  operating_expenses numeric(12,2) not null,
+  net_profit numeric(12,2) not null,
+  primary key (granularity, bucket_start)
 ) on commit drop;
 grant select, insert on financial_series_baseline to authenticated;
+
+create temporary view financial_series_contribution as
+select
+  granularity.name as granularity,
+  series.bucket_start,
+  series.collected_amount - baseline.collected_amount as collected_amount,
+  series.interest_collected - baseline.interest_collected as interest_collected,
+  series.loan_disbursements - baseline.loan_disbursements as loan_disbursements,
+  series.operating_expenses - baseline.operating_expenses as operating_expenses,
+  series.net_profit - baseline.net_profit as net_profit
+from (values ('daily'), ('weekly'), ('monthly'), ('annual')) as granularity(name)
+cross join lateral public.admin_dashboard_financial_series(granularity.name, '2026-11-15') series
+join financial_series_baseline baseline
+  on baseline.granularity = granularity.name
+  and baseline.bucket_start = series.bucket_start;
+grant select on financial_series_contribution to authenticated;
+
 set local role authenticated;
 set local request.jwt.claim.sub = 'f1000000-0000-0000-0000-000000000001';
-insert into financial_series_baseline (granularity, bucket_start, loan_disbursements)
+insert into financial_series_baseline (
+  granularity, bucket_start, collected_amount, interest_collected, loan_disbursements,
+  operating_expenses, net_profit
+)
 select
-  'monthly'::text as granularity,
-  bucket_start,
-  loan_disbursements
-from public.admin_dashboard_financial_series('monthly', '2026-11-15')
-where bucket_start = '2026-11-01'
-union all
-select
-  'annual'::text,
-  bucket_start,
-  loan_disbursements
-from public.admin_dashboard_financial_series('annual', '2026-11-15')
-where bucket_start = '2026-01-01';
+  granularity.name,
+  series.bucket_start,
+  series.collected_amount,
+  series.interest_collected,
+  series.loan_disbursements,
+  series.operating_expenses,
+  series.net_profit
+from (values ('daily'), ('weekly'), ('monthly'), ('annual')) as granularity(name)
+cross join lateral public.admin_dashboard_financial_series(granularity.name, '2026-11-15') series;
 reset role;
 
 insert into public.customers (id, document_number, full_name, collector_id, created_by, active)
@@ -239,46 +263,46 @@ select is(
   'Daily view returns every day in the reference month'
 );
 select is(
-  (select collected_amount from public.admin_dashboard_financial_series('daily', '2026-11-15')
-    where bucket_start = '2026-11-01'),
+  (select collected_amount from financial_series_contribution
+    where granularity = 'daily' and bucket_start = '2026-11-01'),
   120.00::numeric,
   'Collections use the persisted Lima business date and exclude voided payments'
 );
 select is(
-  (select interest_collected from public.admin_dashboard_financial_series('daily', '2026-11-15')
-    where bucket_start = '2026-11-01'),
+  (select interest_collected from financial_series_contribution
+    where granularity = 'daily' and bucket_start = '2026-11-01'),
   20.00::numeric,
   'Posted allocations recognize interest in proportion to the loan interest share'
 );
 select is(
-  (select operating_expenses from public.admin_dashboard_financial_series('daily', '2026-11-15')
-    where bucket_start = '2026-11-01'),
+  (select operating_expenses from financial_series_contribution
+    where granularity = 'daily' and bucket_start = '2026-11-01'),
   5.00::numeric,
   'Approved operating expenses count once, while pending or rejected expenses do not'
 );
 select is(
-  (select net_profit from public.admin_dashboard_financial_series('daily', '2026-11-15')
-    where bucket_start = '2026-11-01'),
+  (select net_profit from financial_series_contribution
+    where granularity = 'daily' and bucket_start = '2026-11-01'),
   15.00::numeric,
   'Net profit is collected interest minus approved operating expenses'
 );
 select is(
-  (select loan_disbursements from public.admin_dashboard_financial_series('daily', '2026-11-15')
-    where bucket_start = '2026-11-01'),
+  (select loan_disbursements from financial_series_contribution
+    where granularity = 'daily' and bucket_start = '2026-11-01'),
   100.00::numeric,
   'Original loan cash outflow is represented in its business-date bucket'
 );
 select is(
-  (select loan_disbursements from public.admin_dashboard_financial_series('daily', '2026-11-15')
-    where bucket_start = '2026-11-02'),
+  (select loan_disbursements from financial_series_contribution
+    where granularity = 'daily' and bucket_start = '2026-11-02'),
   (-50.00)::numeric,
   'Loan void ledger inflows reverse disbursements in the reversal-date bucket'
 );
 select results_eq(
   $$
     select collected_amount, interest_collected, loan_disbursements, operating_expenses
-    from public.admin_dashboard_financial_series('daily', '2026-11-15')
-    where bucket_start = '2026-11-03'
+    from financial_series_contribution
+    where granularity = 'daily' and bucket_start = '2026-11-03'
   $$,
   $$ values (0::numeric, 0::numeric, 0::numeric, 0::numeric) $$,
   'Buckets without financial activity are returned with zero values'
@@ -295,8 +319,8 @@ select is(
   'Weekly view begins eleven Mondays before the reference week'
 );
 select is(
-  (select loan_disbursements from public.admin_dashboard_financial_series('weekly', '2026-11-15')
-    where bucket_start = '2026-11-09'),
+  (select loan_disbursements from financial_series_contribution
+    where granularity = 'weekly' and bucket_start = '2026-11-09'),
   30.00::numeric,
   'Weekly aggregation includes activity on the Sunday bucket boundary'
 );
@@ -306,12 +330,8 @@ select is(
   'Monthly view returns twelve months'
 );
 select is(
-  (
-    select series.loan_disbursements - baseline.loan_disbursements
-    from public.admin_dashboard_financial_series('monthly', '2026-11-15') series
-    join financial_series_baseline baseline using (bucket_start)
-    where baseline.granularity = 'monthly'
-  ),
+  (select loan_disbursements from financial_series_contribution
+    where granularity = 'monthly' and bucket_start = '2026-11-01'),
   120.00::numeric,
   'Monthly aggregation includes activity on the final calendar day'
 );
@@ -321,12 +341,8 @@ select is(
   'Annual view returns five years'
 );
 select is(
-  (
-    select series.loan_disbursements - baseline.loan_disbursements
-    from public.admin_dashboard_financial_series('annual', '2026-11-15') series
-    join financial_series_baseline baseline using (bucket_start)
-    where baseline.granularity = 'annual'
-  ),
+  (select loan_disbursements from financial_series_contribution
+    where granularity = 'annual' and bucket_start = '2026-01-01'),
   170.00::numeric,
   'Annual aggregation includes activity on December 31'
 );

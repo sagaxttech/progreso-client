@@ -14,9 +14,10 @@ import { SkeletonModule } from 'primeng/skeleton';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { LoanFrequency, LoanStatus } from '../../../core/models/loan.model';
+import { currentLimaDate } from '../../../core/calculations/date-time';
 import { EsDate } from '../../../shared/pipes/es-date';
 import { PenCurrency } from '../../../shared/pipes/pen-currency';
-import { calculateLoanSummary, firstDueOn, toDateInput } from './loan-calculations';
+import { calculateLoanSummary, firstDueOn, futureLoanStartError } from './loan-calculations';
 import { LoanFrequencyFilter, LoanStatusFilter, LoansStore } from './loans.store';
 import { AccessControlService } from '../../../core/services/access-control.service';
 
@@ -35,7 +36,7 @@ const emptyModel = (): LoanFormModel => ({
   interestRate: 20,
   frequency: 'daily',
   installmentCount: 24,
-  startedOn: toDateInput(new Date()),
+  startedOn: currentLimaDate(),
 });
 
 @Component({
@@ -107,6 +108,7 @@ export default class Loans {
     min(path.installmentCount, 1, { message: 'Debe existir al menos una cuota.' });
     max(path.installmentCount, 32767, { message: 'La cantidad de cuotas es demasiado alta.' });
     required(path.startedOn, { message: 'Selecciona la fecha del préstamo.' });
+    validate(path.startedOn, ({ value }) => futureLoanStartError(value()));
     validate(path.installmentCount, ({ valueOf }) => {
       const summary = calculateLoanSummary(
         valueOf(path.principal),

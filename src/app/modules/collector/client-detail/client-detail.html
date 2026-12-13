@@ -1121,22 +1121,15 @@
         </div>
 
         <div>
-          <label
-            for="renew-start"
-            class="mb-2 block text-sm font-medium text-surface-700 dark:text-surface-200"
-            >Fecha del préstamo</label
-          >
-          <input
-            id="renew-start"
-            type="date"
-            [formField]="renewForm.startedOn"
-            class="w-full rounded-md border border-surface-300 px-3 py-2.5 text-surface-950 outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 dark:border-surface-600 dark:bg-surface-950 dark:text-surface-0"
-          />
-          @if (renewForm.startedOn().touched() && renewForm.startedOn().invalid()) {
-            <small class="mt-1 block text-red-600">{{
-              renewForm.startedOn().errors()[0]?.message
-            }}</small>
-          }
+          <p class="mb-2 text-sm font-medium text-surface-700 dark:text-surface-200">
+            Fecha del préstamo
+          </p>
+          <p class="m-0 font-semibold text-surface-950 dark:text-surface-0">
+            Hoy, {{ renewModel().startedOn | esDate }}
+          </p>
+          <small class="mt-1 block text-xs text-surface-500 dark:text-surface-400">
+            Si la renovación se hizo otro día, pedile al administrador que la registre.
+          </small>
         </div>
 
         <section
@@ -1333,22 +1326,15 @@
         </div>
 
         <div>
-          <label
-            for="create-loan-start"
-            class="mb-2 block text-sm font-medium text-surface-700 dark:text-surface-200"
-            >Fecha del préstamo</label
-          >
-          <input
-            id="create-loan-start"
-            type="date"
-            [formField]="createLoanForm.startedOn"
-            class="w-full rounded-md border border-surface-300 px-3 py-2.5 text-surface-950 outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 dark:border-surface-600 dark:bg-surface-950 dark:text-surface-0"
-          />
-          @if (createLoanForm.startedOn().touched() && createLoanForm.startedOn().invalid()) {
-            <small class="mt-1 block text-red-600">{{
-              createLoanForm.startedOn().errors()[0]?.message
-            }}</small>
-          }
+          <p class="mb-2 text-sm font-medium text-surface-700 dark:text-surface-200">
+            Fecha del préstamo
+          </p>
+          <p class="m-0 font-semibold text-surface-950 dark:text-surface-0">
+            Hoy, {{ createLoanModel().startedOn | esDate }}
+          </p>
+          <small class="mt-1 block text-xs text-surface-500 dark:text-surface-400">
+            Si el préstamo se entregó otro día, pedile al administrador que lo registre.
+          </small>
         </div>
 
         <section

@@ -245,6 +245,14 @@ describe('SupabaseLoanRepository', () => {
       'Loan active schedule is inconsistent',
       'No se puede editar el préstamo porque sus datos financieros son inconsistentes.',
     ],
+    [
+      'Loan start date cannot be in the future',
+      'La fecha del préstamo no puede ser posterior a hoy.',
+    ],
+    [
+      'Cannot register cash movements once the cash closure has been validated',
+      'El cierre de caja de ese día ya fue validado y no admite más movimientos.',
+    ],
   ])('translates the update error %s', async (databaseMessage, expectedMessage) => {
     rpc.mockResolvedValue({
       data: null,
@@ -706,6 +714,14 @@ describe('SupabaseLoanRepository', () => {
     [
       'Principal must be at least the outstanding balance of the previous loan',
       'El nuevo capital debe ser al menos igual al saldo pendiente del préstamo anterior.',
+    ],
+    [
+      'Loan start date cannot be in the future',
+      'La fecha del préstamo no puede ser posterior a hoy.',
+    ],
+    [
+      'Collectors can only register loans dated today',
+      'Solo podés registrar préstamos con la fecha de hoy. Si se entregó otro día, pedile al administrador que lo registre.',
     ],
   ])('translates the renewal error %s', async (databaseMessage, expectedMessage) => {
     rpc.mockResolvedValue({

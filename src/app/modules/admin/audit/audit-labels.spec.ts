@@ -77,6 +77,7 @@ const SYSTEM_REASONS = [
   'Cash closure resubmitted',
   'Name capitalization normalized',
   'Void reversal moved to the original cash day',
+  'Loan disbursement moved to the loan start date',
 ];
 
 describe('audit labels', () => {

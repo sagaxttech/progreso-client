@@ -34,7 +34,7 @@ set local request.jwt.claim.sub = 'a9000000-0000-0000-0000-000000000001';
 
 select * from public.collector_create_customer_loan(
   '89200001', 'Cliente Rls Alfa', null, 'Calle Alfa 1', null,
-  100, 10, 'daily', 4, (now() at time zone 'America/Lima')::date - 3
+  100, 10, 'daily', 4, (now() at time zone 'America/Lima')::date
 );
 
 select * from public.register_payment(
@@ -52,7 +52,7 @@ set local request.jwt.claim.sub = 'a9000000-0000-0000-0000-000000000002';
 
 select * from public.collector_create_customer_loan(
   '89300002', 'Cliente Rls Beta', null, 'Calle Beta 2', null,
-  100, 10, 'daily', 4, (now() at time zone 'America/Lima')::date - 3
+  100, 10, 'daily', 4, (now() at time zone 'America/Lima')::date
 );
 
 select * from public.register_payment(

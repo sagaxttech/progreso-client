@@ -370,8 +370,12 @@
               id="edit-start"
               type="date"
               class="w-full rounded-md border border-surface px-3 py-2.5 text-color outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 dark:bg-surface-950"
+              aria-describedby="edit-start-help"
               [formField]="editForm.startedOn"
             />
+            <small id="edit-start-help" class="mt-1 block text-xs text-muted-color">
+              Si cambias la fecha, el desembolso pasa a la caja de la nueva fecha.
+            </small>
             @if (editForm.startedOn().touched() && editForm.startedOn().invalid()) {
               <small class="mt-1 block text-red-600">{{
                 editForm.startedOn().errors()[0]?.message
@@ -1604,8 +1608,13 @@
           id="renew-start"
           type="date"
           class="w-full rounded-md border border-surface px-3 py-2.5 text-color outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 dark:bg-surface-950"
+          aria-describedby="renew-start-help"
           [formField]="renewForm.startedOn"
         />
+        <small id="renew-start-help" class="mt-1 block text-xs text-muted-color">
+          Si la renovación se hizo otro día, elige ese día: el desembolso cuenta en la caja de esa
+          fecha.
+        </small>
         @if (renewForm.startedOn().touched() && renewForm.startedOn().invalid()) {
           <small class="mt-1 block text-red-600">{{
             renewForm.startedOn().errors()[0]?.message

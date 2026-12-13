@@ -60,6 +60,44 @@ select set_config(
   true
 );
 
+-- Collectors register loans dated today, so the loan they create starts
+-- collecting on the next collectible day.
+select set_config(
+  'cobranzapro_test.today_due_1',
+  (
+    case
+      when extract(isodow from current_setting('cobranzapro_test.today')::date + 1) = 7
+        then current_setting('cobranzapro_test.today')::date + 2
+      else current_setting('cobranzapro_test.today')::date + 1
+    end
+  )::text,
+  true
+);
+
+select set_config(
+  'cobranzapro_test.today_due_2',
+  (
+    case
+      when extract(isodow from current_setting('cobranzapro_test.today_due_1')::date + 1) = 7
+        then current_setting('cobranzapro_test.today_due_1')::date + 2
+      else current_setting('cobranzapro_test.today_due_1')::date + 1
+    end
+  )::text,
+  true
+);
+
+select set_config(
+  'cobranzapro_test.today_due_3',
+  (
+    case
+      when extract(isodow from current_setting('cobranzapro_test.today_due_2')::date + 1) = 7
+        then current_setting('cobranzapro_test.today_due_2')::date + 2
+      else current_setting('cobranzapro_test.today_due_2')::date + 1
+    end
+  )::text,
+  true
+);
+
 create extension if not exists pgtap with schema extensions;
 
 select plan(32);
@@ -163,8 +201,8 @@ set local request.jwt.claim.sub = '71000000-0000-0000-0000-000000000004';
 select throws_ok(
   $$
     select * from public.collector_create_customer_loan(
-      '82000033', 'Admin Attempt', null, 'Test address', null,
-      100, 10, 'daily', 3, current_setting('cobranzapro_test.started_on')::date
+      '82000044', 'Admin Attempt', null, 'Test address', null,
+      100, 10, 'daily', 3, current_setting('cobranzapro_test.today')::date
     )
   $$,
   '42501',
@@ -177,8 +215,8 @@ set local request.jwt.claim.sub = '71000000-0000-0000-0000-000000000003';
 select throws_ok(
   $$
     select * from public.collector_create_customer_loan(
-      '82000033', 'Inactive Attempt', null, 'Test address', null,
-      100, 10, 'daily', 3, current_setting('cobranzapro_test.started_on')::date
+      '82000044', 'Inactive Attempt', null, 'Test address', null,
+      100, 10, 'daily', 3, current_setting('cobranzapro_test.today')::date
     )
   $$,
   '42501',
@@ -192,7 +230,7 @@ select throws_ok(
   $$
     select * from public.collector_create_customer_loan(
       'invalid', 'Invalid Customer', null, 'Test address', null,
-      100, 10, 'daily', 3, current_setting('cobranzapro_test.started_on')::date
+      100, 10, 'daily', 3, current_setting('cobranzapro_test.today')::date
     )
   $$,
   '22023',
@@ -214,8 +252,8 @@ set local request.jwt.claim.sub = '71000000-0000-0000-0000-000000000001';
 select lives_ok(
   $$
     select * from public.collector_create_customer_loan(
-      '82000033', 'Collector A New Customer', '999888777', 'Test address', 'Created in field',
-      100, 10, 'daily', 3, current_setting('cobranzapro_test.started_on')::date
+      '82000044', 'Collector A New Customer', '999888777', 'Test address', 'Created in field',
+      100, 10, 'daily', 3, current_setting('cobranzapro_test.today')::date
     )
   $$,
   'An active collector creates a customer and first loan atomically'
@@ -227,7 +265,7 @@ select results_eq(
   $$
     select collector_id, created_by
     from public.customers
-    where document_number = '82000033'
+    where document_number = '82000044'
   $$,
   $$ values (
     '71000000-0000-0000-0000-000000000001'::uuid,
@@ -241,12 +279,12 @@ select results_eq(
     select l.created_by, l.total_amount, l.first_due_on
     from public.loans l
     join public.customers c on c.id = l.customer_id
-    where c.document_number = '82000033'
+    where c.document_number = '82000044'
   $$,
   $$ values (
     '71000000-0000-0000-0000-000000000001'::uuid,
     110.00::numeric,
-    current_setting('cobranzapro_test.due_1')::date
+    current_setting('cobranzapro_test.today_due_1')::date
   ) $$,
   'The loan uses the collector identity and admin-aligned calculation'
 );
@@ -257,13 +295,13 @@ select results_eq(
     from public.installments i
     join public.loans l on l.id = i.loan_id
     join public.customers c on c.id = l.customer_id
-    where c.document_number = '82000033'
+    where c.document_number = '82000044'
     order by i.installment_number
   $$,
   array[
-    current_setting('cobranzapro_test.due_1')::date,
-    current_setting('cobranzapro_test.due_2')::date,
-    current_setting('cobranzapro_test.due_3')::date
+    current_setting('cobranzapro_test.today_due_1')::date,
+    current_setting('cobranzapro_test.today_due_2')::date,
+    current_setting('cobranzapro_test.today_due_3')::date
   ],
   'Daily schedules start after disbursement and skip Sunday only'
 );
@@ -274,25 +312,45 @@ select results_eq(
     from public.installments i
     join public.loans l on l.id = i.loan_id
     join public.customers c on c.id = l.customer_id
-    where c.document_number = '82000033'
+    where c.document_number = '82000044'
     order by i.installment_number
   $$,
   array[36.67::numeric, 36.67::numeric, 36.66::numeric],
   'The final installment absorbs the rounding difference'
 );
 
-select is(
-  (
-    select cm.amount
+select results_eq(
+  $$
+    select cm.amount, cm.business_date
     from public.cash_movements cm
     join public.customers c on c.id = cm.customer_id
-    where c.document_number = '82000033'
+    where c.document_number = '82000044'
       and cm.direction = 'outflow'
       and cm.movement_type = 'loan_disbursement'
-  ),
-  100.00::numeric,
-  'Atomic onboarding records the cash outflow'
+  $$,
+  $$ values (100.00::numeric, current_setting('cobranzapro_test.today')::date) $$,
+  'Atomic onboarding records the cash outflow on the loan''s start date'
 );
+
+-- Collector A's customer with three days of history, for the portfolio
+-- figures below. A loan of an earlier day is registered by back office.
+set local request.jwt.claim.sub = '71000000-0000-0000-0000-000000000004';
+
+insert into public.customers (id, document_number, full_name, address, collector_id, created_by)
+values (
+  '72000000-0000-0000-0000-000000000033', '82000033', 'Collector A Customer With History',
+  'Test address', '71000000-0000-0000-0000-000000000001', '71000000-0000-0000-0000-000000000004'
+);
+
+set local role authenticated;
+
+select * from public.admin_create_loan(
+  '72000000-0000-0000-0000-000000000033', 100, 10, 'daily', 3,
+  current_setting('cobranzapro_test.started_on')::date,
+  current_setting('cobranzapro_test.due_1')::date
+);
+
+reset role;
 
 insert into public.payments (
   loan_id,
@@ -329,7 +387,7 @@ select is(
     select count(*)
     from public.collector_list_portfolio(current_setting('cobranzapro_test.today')::date)
   ),
-  2::bigint,
+  3::bigint,
   'Collector A portfolio includes active customers with and without loans'
 );
 
@@ -530,24 +588,47 @@ select results_eq(
 -- the loan, or that comes before its renewal, keeps counting and keeps the
 -- installment due that day in the goal. A loan renewed without a payment of
 -- the day leaves the route, and payments registered for another collector
--- never count. Weekly loans started 7 days ago are due today on any weekday.
-select *
-from public.collector_create_customer_loan(
-  '83100044', 'Cliente Liquida Hoy', null, 'Test address', null,
-  100, 10, 'weekly', 2, current_setting('cobranzapro_test.today')::date - 7
-);
+-- never count. Weekly loans started 7 days ago are due today on any weekday;
+-- back office registers them because they are dated on an earlier day.
+reset role;
+set local request.jwt.claim.sub = '71000000-0000-0000-0000-000000000004';
 
-select *
-from public.collector_create_customer_loan(
-  '84200055', 'Cliente Renueva Pagando', null, 'Test address', null,
-  100, 10, 'weekly', 2, current_setting('cobranzapro_test.today')::date - 7
-);
+insert into public.customers (id, document_number, full_name, address, collector_id, created_by)
+values
+  (
+    '72000000-0000-0000-0000-000000000044', '83100044', 'Cliente Liquida Hoy', 'Test address',
+    '71000000-0000-0000-0000-000000000001', '71000000-0000-0000-0000-000000000004'
+  ),
+  (
+    '72000000-0000-0000-0000-000000000055', '84200055', 'Cliente Renueva Pagando', 'Test address',
+    '71000000-0000-0000-0000-000000000001', '71000000-0000-0000-0000-000000000004'
+  ),
+  (
+    '72000000-0000-0000-0000-000000000066', '85300066', 'Cliente Renueva Sin Pagar', 'Test address',
+    '71000000-0000-0000-0000-000000000001', '71000000-0000-0000-0000-000000000004'
+  ),
+  (
+    '72000000-0000-0000-0000-000000000077', '86400077', 'Cliente Reasignado Hoy', 'Test address',
+    '71000000-0000-0000-0000-000000000002', '71000000-0000-0000-0000-000000000004'
+  );
 
-select *
-from public.collector_create_customer_loan(
-  '85300066', 'Cliente Renueva Sin Pagar', null, 'Test address', null,
-  100, 10, 'weekly', 2, current_setting('cobranzapro_test.today')::date - 7
-);
+set local role authenticated;
+
+select loan.*
+from (
+  values
+    ('72000000-0000-0000-0000-000000000044'::uuid),
+    ('72000000-0000-0000-0000-000000000055'::uuid),
+    ('72000000-0000-0000-0000-000000000066'::uuid),
+    ('72000000-0000-0000-0000-000000000077'::uuid)
+) as fixture(customer_id)
+cross join lateral public.admin_create_loan(
+  fixture.customer_id, 100, 10, 'weekly', 2,
+  current_setting('cobranzapro_test.today')::date - 7,
+  current_setting('cobranzapro_test.today')::date
+) as loan;
+
+set local request.jwt.claim.sub = '71000000-0000-0000-0000-000000000001';
 
 select *
 from public.register_payment(
@@ -599,12 +680,6 @@ from public.renew_loan(
 -- customer to Collector A: the payment stays in B's cash day, so A's route
 -- must not count it.
 set local request.jwt.claim.sub = '71000000-0000-0000-0000-000000000002';
-
-select *
-from public.collector_create_customer_loan(
-  '86400077', 'Cliente Reasignado Hoy', null, 'Test address', null,
-  100, 10, 'weekly', 2, current_setting('cobranzapro_test.today')::date - 7
-);
 
 select *
 from public.register_payment(
