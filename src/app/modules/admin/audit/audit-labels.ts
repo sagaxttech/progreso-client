@@ -261,6 +261,8 @@ const SYSTEM_REASON_LABELS: Labels = {
   'Cash closure resubmitted': 'Cierre de caja reenviado',
   'Name capitalization normalized': 'Normalización de mayúsculas en nombres',
   'Void reversal moved to the original cash day': 'Anulación trasladada al día original de caja',
+  'Loan disbursement moved to the loan start date':
+    'Desembolso trasladado a la caja de la fecha del préstamo',
 };
 
 /** System reasons that wrap the reason a user wrote: only the prefix is translated. */

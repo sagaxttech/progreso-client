@@ -10,6 +10,13 @@ select set_config(
   true
 );
 
+-- Collectors only register loans dated today in Lima.
+select set_config(
+  'cobranzapro_test.today',
+  ((now() at time zone 'America/Lima')::date)::text,
+  true
+);
+
 create extension if not exists pgtap with schema extensions;
 
 select plan(29);
@@ -208,7 +215,7 @@ select lives_ok(
   $$
     select * from public.collector_create_customer_loan(
       '89200033', 'Collector New Customer', null, 'Test address', null,
-      120, 0, 'monthly', 2, '2026-10-01'
+      120, 0, 'monthly', 2, current_setting('cobranzapro_test.today')::date
     )
   $$,
   'Collector customer-plus-loan creation uses the central schedule boundary'
@@ -223,8 +230,8 @@ select is(
     join public.customers c on c.id = l.customer_id
     where c.document_number = '89200033'
   ),
-  '2026-11-02'::date,
-  'Collector customer-plus-loan monthly first due date adjusts Sunday'
+  private.loan_first_due_on(current_setting('cobranzapro_test.today')::date, 'monthly'),
+  'Collector customer-plus-loan monthly first due date follows the central rule'
 );
 
 select results_eq(
@@ -236,7 +243,10 @@ select results_eq(
     where c.document_number = '89200033'
     order by i.installment_number
   $$,
-  array['2026-11-02'::date, '2026-12-01'::date],
+  array[
+    private.loan_installment_due_on(current_setting('cobranzapro_test.today')::date, 'monthly', 1),
+    private.loan_installment_due_on(current_setting('cobranzapro_test.today')::date, 'monthly', 2)
+  ],
   'Collector customer-plus-loan monthly schedule uses each target month'
 );
 
@@ -247,7 +257,7 @@ select lives_ok(
   $$
     select * from public.collector_create_loan(
       'a2000000-0000-0000-0000-000000000002',
-      100, 10, 'weekly', 3, current_date + 60
+      100, 10, 'weekly', 3, current_setting('cobranzapro_test.today')::date
     )
   $$,
   'Collector creation for an existing customer uses the central rule'
@@ -262,7 +272,7 @@ select is(
     where l.customer_id = 'a2000000-0000-0000-0000-000000000002'
       and l.status = 'active'
   ),
-  current_date + 67,
+  current_setting('cobranzapro_test.today')::date + 7,
   'Collector-created weekly loan starts seven days after disbursement'
 );
 
@@ -275,7 +285,11 @@ select results_eq(
       and i.superseded_at is null
     order by i.installment_number
   $$,
-  array[current_date + 67, current_date + 74, current_date + 81],
+  array[
+    current_setting('cobranzapro_test.today')::date + 7,
+    current_setting('cobranzapro_test.today')::date + 14,
+    current_setting('cobranzapro_test.today')::date + 21
+  ],
   'Collector-created weekly installments remain seven days apart'
 );
 
@@ -291,7 +305,7 @@ select lives_ok(
         where l.customer_id = 'a2000000-0000-0000-0000-000000000002'
           and l.status = 'active'
       ),
-      110, 0, 'daily', 3, current_date + 90
+      110, 0, 'daily', 3, current_setting('cobranzapro_test.today')::date
     )
   $$,
   'Loan renewal creates its replacement schedule through the central boundary'
@@ -306,7 +320,7 @@ select is(
     where l.customer_id = 'a2000000-0000-0000-0000-000000000002'
       and l.status = 'active'
   ),
-  private.loan_first_due_on(current_date + 90, 'daily'),
+  private.loan_first_due_on(current_setting('cobranzapro_test.today')::date, 'daily'),
   'Renewed loan starts on the next collectible day'
 );
 
@@ -321,9 +335,9 @@ select results_eq(
     order by i.installment_number
   $$,
   array[
-    private.loan_installment_due_on(current_date + 90, 'daily', 1),
-    private.loan_installment_due_on(current_date + 90, 'daily', 2),
-    private.loan_installment_due_on(current_date + 90, 'daily', 3)
+    private.loan_installment_due_on(current_setting('cobranzapro_test.today')::date, 'daily', 1),
+    private.loan_installment_due_on(current_setting('cobranzapro_test.today')::date, 'daily', 2),
+    private.loan_installment_due_on(current_setting('cobranzapro_test.today')::date, 'daily', 3)
   ],
   'Renewed daily schedule follows the same Monday-through-Saturday calendar'
 );
@@ -443,9 +457,9 @@ select results_eq(
     order by i.installment_number
   $$,
   array[
-    private.loan_installment_due_on(current_date + 90, 'daily', 1),
-    private.loan_installment_due_on(current_date + 90, 'daily', 2),
-    private.loan_installment_due_on(current_date + 90, 'daily', 3)
+    private.loan_installment_due_on(current_setting('cobranzapro_test.today')::date, 'daily', 1),
+    private.loan_installment_due_on(current_setting('cobranzapro_test.today')::date, 'daily', 2),
+    private.loan_installment_due_on(current_setting('cobranzapro_test.today')::date, 'daily', 3)
   ],
   'Repair restores every active installment due date'
 );

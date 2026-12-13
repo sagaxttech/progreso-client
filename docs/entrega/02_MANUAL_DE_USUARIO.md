@@ -6,7 +6,7 @@
 |---|---|
 | Organización cliente | ______________________________ |
 | Versión del sistema | ______________________________ |
-| Versión del manual | 0.12 |
+| Versión del manual | 0.13 |
 | Fecha | 12 de diciembre de 2026 |
 | Elaborado por | Equipo TI |
 | Revisado por | ______________________________ |
@@ -34,6 +34,7 @@
 | 0.10 | 11/12/2026 | Se incorpora la anulación directa de un préstamo desde su detalle, reservada al administrador, que reactiva el préstamo anterior al anular una renovación y cierra sus solicitudes pendientes. Aprobar una solicitud de anulación de préstamo también queda reservado al administrador | Equipo TI |
 | 0.11 | 12/12/2026 | En **Cobranza de hoy**, **Cobrado** incluye los pagos que terminan de pagar un préstamo o se hacen antes de renovarlo, y coincide con el cierre de caja. La meta del día ya no baja cuando un cliente termina de pagar o renueva | Equipo TI |
 | 0.12 | 12/12/2026 | Se incorpora **Auditoría** (ADM-10) para consultar quién registró o cambió cada dato, cuándo y por qué. **Roles y permisos** y el horario de cobradores pasan a funciones no disponibles, porque ya no están en el menú. Se completan los indicadores del Dashboard. Primera edición en Word | Equipo TI |
+| 0.13 | 12/12/2026 | Cada préstamo cuenta en la caja de su **fecha del préstamo**, no del día en que se registró. El cobrador solo registra préstamos con la fecha de hoy; uno de otro día lo registra el administrador o el supervisor. No se aceptan fechas futuras. Cambiar la fecha de un préstamo lleva su desembolso a la caja de la nueva fecha | Equipo TI |
 
 ### 1.2 Objetivo
 
@@ -368,7 +369,7 @@ El DNI no puede modificarse porque identifica el acceso. Un cobrador con cliente
 
 1. Abra **Préstamos** y seleccione **Nuevo préstamo**.
 2. Seleccione el cliente.
-3. Ingrese capital, tasa de interés, frecuencia, cantidad de cuotas y fecha del préstamo.
+3. Ingrese capital, tasa de interés, frecuencia, cantidad de cuotas y fecha del préstamo. La fecha es hoy por defecto. Si el préstamo se entregó otro día, elija ese día: el desembolso cuenta en la caja de esa fecha. No se aceptan fechas futuras ni días cuyo cierre de caja ya fue validado.
 4. Revise el resumen calculado: total, cuota base y primer pago.
 5. Seleccione **Crear préstamo**.
 6. Use los filtros por estado, cobrador o frecuencia para localizarlo.
@@ -386,10 +387,10 @@ El DNI no puede modificarse porque identifica el acceso. Un cobrador con cliente
 
 1. Para cobrar, seleccione **Registrar pago**, indique monto, medio de pago, fecha del pago y observación, y confirme. La fecha es hoy por defecto. Si el cliente pagó otro día, elija ese día: el cobro cuenta en la caja de esa fecha. No se aceptan fechas futuras, anteriores al inicio del préstamo ni días cuyo cierre de caja ya fue validado.
 2. Verifique el monto aplicado y el nuevo saldo mostrado por el sistema.
-3. Para corregir datos del préstamo, seleccione **Editar préstamo**, cambie los campos permitidos, elija una justificación y guarde. La edición solo se bloquea mientras exista al menos un pago vigente; si todos los pagos fueron anulados, el préstamo vuelve a ser editable (el historial anulado se conserva).
+3. Para corregir datos del préstamo, seleccione **Editar préstamo**, cambie los campos permitidos, elija una justificación y guarde. La edición solo se bloquea mientras exista al menos un pago vigente; si todos los pagos fueron anulados, el préstamo vuelve a ser editable (el historial anulado se conserva). Si cambia la fecha del préstamo, el desembolso pasa a la caja de la nueva fecha; no se acepta una fecha futura ni un día cuyo cierre de caja ya fue validado.
 4. Para anular un pago, ubíquelo en el historial, seleccione **Anular pago**, elija el motivo y confirme. La fila original se conserva con su estado. La anulación se descuenta de la caja del día en que se registró el pago; si ese día ya tiene el cierre validado, se descuenta en la caja del día de la anulación como **Ajuste de días validados**.
 5. Para anular varios pagos del mismo préstamo a la vez, marque la casilla de cada pago (o **Seleccionar todos los pagos vigentes**), revise el contador, el total y cuántos pagos quedarán vigentes, y seleccione **Anular seleccionados**. Escriba un motivo único y confirme. El máximo es de **100 pagos por operación** y la operación es atómica: se anulan todos o ninguno.
-6. Para renovar, seleccione **Renovar préstamo**, complete las nuevas condiciones y revise el resumen antes de confirmar. El sistema incorpora el saldo pendiente cuando corresponde.
+6. Para renovar, seleccione **Renovar préstamo**, complete las nuevas condiciones y revise el resumen antes de confirmar. El sistema incorpora el saldo pendiente cuando corresponde. Si la renovación se hizo otro día, elija ese día: el efectivo entregado cuenta en la caja de esa fecha.
 7. Para anular un préstamo registrado por error, seleccione **Anular préstamo**. Esta opción solo aparece para el administrador con el rol de administrador del sistema. Si el préstamo tiene pagos vigentes, el sistema lo indica y ofrece **Anular los pagos primero**, que abre la anulación de todos ellos (paso 5); después vuelva a seleccionar **Anular préstamo**. Revise lo que el sistema calcula antes de confirmar: cuánto vuelve, a la caja de qué cobrador y en qué día, cómo queda el préstamo anterior si es una renovación y qué solicitudes pendientes se cerrarán. Elija el motivo y confirme.
 
 **Resultado esperado:** saldos, cronograma y estado se actualizan de manera trazable; ninguna corrección borra el historial financiero. Si se anulan todos los pagos de un préstamo que estaba pagado, este vuelve a estar activo con su saldo completo.
@@ -454,7 +455,7 @@ Un préstamo anulado tampoco se borra:
 1. Abra **Cierre de caja** y seleccione la fecha.
 2. Seleccione un cobrador.
 3. Si corresponde, registre la apertura del día.
-4. Revise cobranza, desembolsos, viáticos y gastos. Los montos ya descuentan los pagos y préstamos anulados de ese día (nota **Anulados**). Si aparece **Ajuste de días validados**, corresponde a anulaciones de días cuyo cierre ya estaba validado.
+4. Revise cobranza, desembolsos, viáticos y gastos. Los desembolsos son los préstamos con fecha de ese día, aunque se hayan registrado después. Los montos ya descuentan los pagos y préstamos anulados de ese día (nota **Anulados**). Si aparece **Ajuste de días validados**, corresponde a anulaciones de días cuyo cierre ya estaba validado.
 5. Apruebe o rechace solicitudes pendientes de viático o gasto. Para rechazar, registre el motivo.
 6. Cuando el cobrador haya enviado su cierre, compare esperado, entregado y diferencia.
 7. Seleccione **Validar cierre**, agregue la observación necesaria y confirme.
@@ -602,7 +603,7 @@ El supervisor comparte las pantallas operativas de administración, pero **no cr
 3. Si aparece **¿Es este cliente?**, alguien de su cartera tiene el mismo nombre, el mismo teléfono o un DNI con un solo dígito distinto.
    - Si es la misma persona, seleccione **Ver cliente** y renueve o cree el préstamo desde su ficha.
    - Si es otra persona, escriba el motivo en **Motivo para registrarlo igual**.
-4. Complete capital, tasa, frecuencia, cantidad de cuotas y fecha del préstamo.
+4. Complete capital, tasa, frecuencia y cantidad de cuotas. La fecha del préstamo es siempre la de hoy. Si el préstamo se entregó otro día, no lo registre: pida al administrador que lo registre con su fecha.
 5. Revise el resumen calculado y la fecha del primer cobro.
 6. Seleccione **Registrar cliente**.
 
@@ -669,7 +670,7 @@ El supervisor comparte las pantallas operativas de administración, pero **no cr
 1. Abra el cliente.
 2. Si no tiene préstamo activo, seleccione **Crear préstamo**.
 3. Si cumple las condiciones de renovación, seleccione **Renovar préstamo**.
-4. Complete capital, tasa, frecuencia, cuotas y fecha.
+4. Complete capital, tasa, frecuencia y cuotas. La fecha es siempre la de hoy; un préstamo o una renovación de otro día lo registra el administrador.
 5. Revise el total, cuota, fecha de inicio y, en una renovación, el saldo incorporado y el efectivo a entregar.
 6. Confirme una sola vez.
 
@@ -681,7 +682,7 @@ El supervisor comparte las pantallas operativas de administración, pero **no cr
 **Objetivo:** Informar movimientos del día y declarar el efectivo entregado.  
 **Prerrequisitos:** Jornada abierta y cierre todavía no enviado.
 
-1. Abra **Cierre de caja** y revise el efectivo esperado y el detalle del día. Lo cobrado ya descuenta los pagos anulados de ese día.
+1. Abra **Cierre de caja** y revise el efectivo esperado y el detalle del día. Lo cobrado ya descuenta los pagos anulados de ese día, y los préstamos son los que tienen fecha de ese día.
 2. Para un viático, seleccione **Solicitar viático**, indique monto y justificación, y envíe. Solo puede existir una solicitud pendiente a la vez.
 3. Para un gasto operativo, seleccione **Solicitar gasto**, elija la categoría, indique monto y descripción, y envíe.
 4. Consulte si las solicitudes están pendientes, aprobadas o rechazadas. Lea el motivo si fueron rechazadas.
@@ -723,6 +724,8 @@ La campana informa nuevas solicitudes para administradores y supervisores, y res
 | Cliente restringido por atraso | Supera cinco días acumulados de atraso | Registre los pagos pendientes; el estado se regulariza automáticamente |
 | Cierre con diferencia | Lo entregado no coincide con lo esperado | Revise movimientos y escriba una observación antes de enviar o validar |
 | Operación de día validado no permitida | El día financiero ya fue cerrado | No intente modificarlo; escale el caso con evidencia a soporte |
+| La fecha del préstamo no puede ser posterior a hoy | Se eligió un día futuro para el préstamo | Elija hoy o el día en que se entregó el dinero |
+| Solo podés registrar préstamos con la fecha de hoy | El cobrador intentó registrar un préstamo de otro día | Pida al administrador que lo registre con su fecha |
 
 Ante una pantalla congelada, no presione varias veces el botón de confirmación. Espere, verifique la conexión y compruebe el resultado antes de reintentar.
 
@@ -763,6 +766,9 @@ En **Auditoría** (**ADM-10**), busque al cliente por DNI o nombre. Cada evento 
 **¿Por qué no puedo renovar?**  
 El cliente puede tener una restricción por atraso, una operación pendiente o condiciones que impiden la renovación. Revise el mensaje mostrado en su ficha.
 
+**¿Por qué un préstamo registrado hoy no aparece en el cierre de caja de hoy?**  
+Porque su fecha es de otro día. Cada préstamo cuenta en la caja de su fecha del préstamo, igual que un pago cuenta en la caja de su fecha del pago. Así el cierre de cada día coincide con lo que realmente se entregó ese día.
+
 **¿Qué información debo enviar a soporte?**  
 Indique fecha y hora, rol, módulo, acción realizada, mensaje exacto y una captura sin PIN ni información personal innecesaria. No envíe credenciales.
 
@@ -800,6 +806,7 @@ Indique fecha y hora, rol, módulo, acción realizada, mensaje exacto y una capt
 | Renovación | Nuevo préstamo relacionado con el anterior e incorporando saldo cuando corresponde |
 | Corrección | Cambio trazable que conserva el registro original y su motivo |
 | Cierre de caja | Comparación diaria entre efectivo esperado y entregado |
+| Desembolso | Efectivo entregado al cliente al crear o renovar un préstamo; cuenta en la caja de la fecha del préstamo |
 | Viático | Efectivo autorizado para apoyar la operación del cobrador |
 | Gasto operativo | Salida declarada por el cobrador y sujeta a aprobación |
 | Fecha de corte | Día hasta el cual se calcula un reporte |
@@ -829,7 +836,7 @@ Indique fecha y hora, rol, módulo, acción realizada, mensaje exacto y una capt
 
 - [ ] Consulta indicadores y abre la cartera de un cobrador.
 - [ ] Crea un cobrador y explica el manejo seguro del PIN temporal.
-- [ ] Registra un cliente y un préstamo.
+- [ ] Registra un cliente y un préstamo, incluido uno entregado otro día, y explica en qué caja cuenta.
 - [ ] Registra y anula un pago con motivo, y anula varios pagos a la vez.
 - [ ] Anula un préstamo registrado por error y explica qué pasa con la caja y con el préstamo anterior de una renovación.
 - [ ] Resuelve una solicitud de corrección.
@@ -849,7 +856,7 @@ Indique fecha y hora, rol, módulo, acción realizada, mensaje exacto y una capt
 ### Cobrador
 
 - [ ] Organiza la ruta mediante filtros y búsqueda.
-- [ ] Registra un cliente con su primer préstamo.
+- [ ] Registra un cliente con su primer préstamo y sabe que un préstamo de otro día lo registra el administrador.
 - [ ] Registra un pago y verifica el nuevo saldo.
 - [ ] Envía una solicitud de corrección y consulta la respuesta.
 - [ ] Solicita viático o gasto y envía su cierre.

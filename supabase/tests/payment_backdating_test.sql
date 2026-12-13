@@ -36,12 +36,20 @@ values
   ('a8000000-0000-0000-0000-000000000001', '88100001', 'Backdate Collector', 'collector', true),
   ('a8000000-0000-0000-0000-000000000002', '88100002', 'Backdate Administrator', 'admin', true);
 
-set local role authenticated;
-set local request.jwt.claim.sub = 'a8000000-0000-0000-0000-000000000001';
+insert into public.customers (id, document_number, full_name, address, collector_id, created_by)
+values (
+  'a8100000-0000-0000-0000-000000000001', '88200001', 'Cliente Pago Atrasado', 'Calle Tres 789',
+  'a8000000-0000-0000-0000-000000000001', 'a8000000-0000-0000-0000-000000000002'
+);
 
-select * from public.collector_create_customer_loan(
-  '88200001', 'Cliente Pago Atrasado', null, 'Calle Tres 789', null,
-  300, 10, 'daily', 10, current_setting('cobranzapro_test.started_on')::date
+-- A loan of an earlier day is registered by back office.
+set local role authenticated;
+set local request.jwt.claim.sub = 'a8000000-0000-0000-0000-000000000002';
+
+select * from public.admin_create_loan(
+  'a8100000-0000-0000-0000-000000000001', 300, 10, 'daily', 10,
+  current_setting('cobranzapro_test.started_on')::date,
+  current_setting('cobranzapro_test.started_on')::date
 );
 
 reset role;

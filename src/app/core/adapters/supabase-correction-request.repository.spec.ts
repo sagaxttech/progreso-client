@@ -216,6 +216,37 @@ describe('SupabaseCorrectionRequestRepository', () => {
     });
   });
 
+  it.each([
+    [
+      'Loan start date cannot be in the future',
+      'La fecha del préstamo no puede ser posterior a hoy.',
+    ],
+    [
+      'Cannot register cash movements once the cash closure has been validated',
+      'El cierre de caja de esa fecha ya fue validado: el desembolso no se puede mover a ese día ni sacar de él.',
+    ],
+  ])(
+    'explains the start date error %s when resolving an edit request',
+    async (databaseMessage, expectedMessage) => {
+      rpc.mockResolvedValueOnce({
+        data: null,
+        error: { code: '22023', message: databaseMessage, details: null, hint: null },
+      });
+
+      await expect(
+        repository.resolveEdit({
+          requestId: 'request-1',
+          principal: 300,
+          interestRate: 20,
+          frequency: 'daily',
+          installmentCount: 30,
+          startedOn: '2026-10-31',
+          reason: 'La fecha del préstamo era otra.',
+        }),
+      ).rejects.toMatchObject({ code: 'VALIDATION', message: expectedMessage });
+    },
+  );
+
   it('explains when the correction-request migration is missing from the current environment', async () => {
     rpc.mockResolvedValueOnce({
       data: null,

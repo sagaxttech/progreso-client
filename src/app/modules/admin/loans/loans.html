@@ -397,8 +397,13 @@
         id="loan-start"
         type="date"
         class="w-full rounded-md border border-surface px-3 py-2.5 text-color outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 dark:bg-surface-950"
+        aria-describedby="loan-start-help"
         [formField]="loanForm.startedOn"
       />
+      <small id="loan-start-help" class="mt-1 block text-xs text-muted-color">
+        Si el préstamo se entregó otro día, elige ese día: el desembolso cuenta en la caja de esa
+        fecha.
+      </small>
       @if (loanForm.startedOn().touched() && loanForm.startedOn().invalid()) {
         <small class="mt-1 block text-red-600">{{
           loanForm.startedOn().errors()[0]?.message
