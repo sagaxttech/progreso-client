@@ -416,12 +416,12 @@ export default class AppShell implements OnInit, OnDestroy {
       icon: 'pi pi-shield',
       permission: 'audit.view'
     },
-    // {
-    //   label: 'Roles y permisos',
-    //   path: '/admin/roles',
-    //   icon: 'pi pi-key',
-    //   permission: 'roles.view'
-    // }
+    {
+      label: 'Roles y permisos',
+      path: '/admin/roles',
+      icon: 'pi pi-key',
+      permission: 'roles.view'
+    }
   ] as const;
 
   private readonly navigationButton =
