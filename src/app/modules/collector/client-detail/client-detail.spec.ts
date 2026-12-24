@@ -185,6 +185,43 @@ describe('ClientDetail', () => {
     expect(page.canRequestPaymentVoid()).toBe(true);
   });
 
+  describe('loan registration by weekday', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it.each([
+      ['Saturday', '2026-12-26T17:00:00Z', true],
+      ['Sunday', '2026-12-27T17:00:00Z', false],
+    ])('opens the renewal and new loan dialogs on %s: %s', async (_day, now, opens) => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date(now));
+      Object.assign(loanStore, { clearError: vi.fn() });
+      Object.assign(portfolio, { clearError: vi.fn() });
+      const loanDetail = (status: string) =>
+        ({
+          loan: { id: 'loan-1', status, balance: 120, principal: 100 },
+          client: { id: 'customer-1' },
+          installments: [],
+          payments: [],
+        }) as unknown as LoanDetail;
+      loanStore.loadDetail.mockImplementation(async () => {
+        loanStore.detail.set(loanDetail('active'));
+      });
+      const fixture = await openClient('customer-1');
+      const page = fixture.componentInstance;
+      await vi.waitFor(() => expect(page.canRenew()).toBe(true));
+
+      page.openRenewDialog();
+      expect(page.renewDialogVisible()).toBe(opens);
+
+      loanStore.detail.set(loanDetail('voided'));
+      expect(page.canCreateLoan()).toBe(true);
+      page.openCreateLoanDialog();
+      expect(page.createLoanDialogVisible()).toBe(opens);
+    });
+  });
+
   it('reports a previous loan that does not belong to the client', async () => {
     loanStore.loadDetail.mockImplementation(async (loanId) => {
       loanStore.detail.set({

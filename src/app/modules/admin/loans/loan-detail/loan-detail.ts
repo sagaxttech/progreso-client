@@ -77,6 +77,7 @@ import {
   firstDueOn,
   futureLoanStartError,
   summarizePaymentSelection,
+  sundayLoanStartError,
 } from '../loan-calculations';
 import {
   LoanEditReasonCode,
@@ -361,6 +362,7 @@ export default class LoanDetailPage implements OnChanges {
     max(path.installmentCount, 32767, { message: 'La cantidad de cuotas es demasiado alta.' });
     required(path.startedOn, { message: 'Selecciona la fecha del préstamo.' });
     validate(path.startedOn, ({ value }) => futureLoanStartError(value()));
+    validate(path.startedOn, ({ value }) => sundayLoanStartError(value()));
     required(path.reasonCode, { message: 'Selecciona el motivo de la edición.' });
     maxLength(path.customReason, 500, {
       message: 'La justificación no puede superar 500 caracteres.',
@@ -392,6 +394,7 @@ export default class LoanDetailPage implements OnChanges {
     max(path.installmentCount, 32767, { message: 'La cantidad de cuotas es demasiado alta.' });
     required(path.startedOn, { message: 'Selecciona la fecha del préstamo.' });
     validate(path.startedOn, ({ value }) => futureLoanStartError(value()));
+    validate(path.startedOn, ({ value }) => sundayLoanStartError(value()));
     validate(path.principal, ({ valueOf }) => {
       const minPrincipal = this.remainingBalance();
       return valueOf(path.principal) >= minPrincipal

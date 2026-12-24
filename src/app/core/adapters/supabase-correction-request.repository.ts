@@ -346,6 +346,7 @@ export class SupabaseCorrectionRequestRepository implements CorrectionRequestRep
         'loan start date cannot be in the future',
         'La fecha del préstamo no puede ser posterior a hoy.',
       ],
+      ['loan start date cannot be a sunday', 'La fecha del préstamo no puede ser domingo.'],
       [
         'cannot register cash movements once the cash closure has been validated',
         'El cierre de caja de esa fecha ya fue validado: el desembolso no se puede mover a ese día ni sacar de él.',

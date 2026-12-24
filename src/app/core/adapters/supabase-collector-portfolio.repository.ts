@@ -296,6 +296,10 @@ export class SupabaseCollectorPortfolioRepository implements CollectorPortfolioR
       );
     }
 
+    if (this.errorMessage(error).includes('Loan start date cannot be a Sunday')) {
+      return new AppError('VALIDATION', 'Los domingos no se registran préstamos.', error);
+    }
+
     if (code === '22023' || code === '23505') {
       return new AppError('VALIDATION', this.errorMessage(error) || fallbackMessage, error);
     }

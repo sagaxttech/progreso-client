@@ -260,10 +260,16 @@
               class="w-full justify-center"
               severity="info"
               variant="outlined"
+              [disabled]="loansClosedToday"
               (click)="openRenewDialog()"
             >
               <i class="pi pi-refresh"></i> RENOVAR PRÉSTAMO
             </button>
+            @if (loansClosedToday) {
+              <p-message severity="info" styleClass="mt-3 w-full">
+                Los domingos no se registran préstamos.
+              </p-message>
+            }
           </div>
         } @else if (canCreateLoan()) {
           <div class="border-t border-surface-200 p-5 dark:border-surface-700">
@@ -273,10 +279,16 @@
               class="w-full justify-center"
               severity="info"
               variant="outlined"
+              [disabled]="loansClosedToday"
               (click)="openCreateLoanDialog()"
             >
               <i class="pi pi-plus-circle"></i> CREAR NUEVO PRÉSTAMO
             </button>
+            @if (loansClosedToday) {
+              <p-message severity="info" styleClass="mt-3 w-full">
+                Los domingos no se registran préstamos.
+              </p-message>
+            }
           </div>
         } @else if (client()?.risk === 'defaulted' && !readOnly()) {
           <div class="border-t border-surface-200 p-5 dark:border-surface-700">
@@ -671,10 +683,16 @@
             type="button"
             class="mt-4"
             severity="info"
+            [disabled]="loansClosedToday"
             (click)="openCreateLoanDialog()"
           >
             <i class="pi pi-plus-circle"></i> Crear préstamo
           </button>
+          @if (loansClosedToday) {
+            <p-message severity="info" styleClass="mt-4 w-full">
+              Los domingos no se registran préstamos.
+            </p-message>
+          }
         } @else if (client()?.risk === 'defaulted') {
           <p-message severity="warn" styleClass="mt-4 w-full">
             Este cliente es moroso (más de 5 días de atraso) y no puede recibir un préstamo nuevo.

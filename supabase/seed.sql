@@ -75,6 +75,11 @@ select set_config(
   false
 );
 
+-- The seed dates its loans relative to today, so some of them fall on a
+-- Sunday, which the loan RPCs reject. This switch only works for the
+-- postgres session (see private.loan_start_on_sunday_allowed()).
+select set_config('app.test_allow_sunday_loan_start', 'on', false);
+
 
 -- ============================================================
 -- 1. TEST USERS (admin, supervisor, 3 collectors)

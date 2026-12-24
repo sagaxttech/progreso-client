@@ -44,6 +44,9 @@ describe('CollectorClients', () => {
   const navigate = vi.fn();
 
   beforeEach(async () => {
+    // A Wednesday at noon in Lima: collectors register no clients on Sundays.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-23T17:00:00Z'));
     create.mockReset().mockResolvedValue(created);
     find.mockReset().mockResolvedValue([]);
     navigate.mockReset().mockResolvedValue(true);
@@ -70,6 +73,10 @@ describe('CollectorClients', () => {
     await TestBed.compileComponents();
   });
 
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   async function openNewClientForm() {
     const fixture = TestBed.createComponent(CollectorClients);
     const page = fixture.componentInstance;
@@ -77,6 +84,22 @@ describe('CollectorClients', () => {
     page['openCreateDialog']();
     return { fixture, page };
   }
+
+  it('does not open the new client form on Sundays, because it also registers a loan', async () => {
+    vi.setSystemTime(new Date('2026-12-27T17:00:00Z'));
+
+    const { page } = await openNewClientForm();
+
+    expect(page['loansClosedToday']).toBe(true);
+    expect(page['dialogVisible']()).toBe(false);
+  });
+
+  it('opens the new client form from Monday to Saturday', async () => {
+    const { page } = await openNewClientForm();
+
+    expect(page['loansClosedToday']).toBe(false);
+    expect(page['dialogVisible']()).toBe(true);
+  });
 
   it('accepts only an 8-digit DNI and a mobile of 9 digits that starts with 9', async () => {
     const { page } = await openNewClientForm();

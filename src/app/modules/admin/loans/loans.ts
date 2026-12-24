@@ -17,7 +17,12 @@ import { LoanFrequency, LoanStatus } from '../../../core/models/loan.model';
 import { currentLimaDate } from '../../../core/calculations/date-time';
 import { EsDate } from '../../../shared/pipes/es-date';
 import { PenCurrency } from '../../../shared/pipes/pen-currency';
-import { calculateLoanSummary, firstDueOn, futureLoanStartError } from './loan-calculations';
+import {
+  calculateLoanSummary,
+  firstDueOn,
+  futureLoanStartError,
+  sundayLoanStartError,
+} from './loan-calculations';
 import { LoanFrequencyFilter, LoanStatusFilter, LoansStore } from './loans.store';
 import { AccessControlService } from '../../../core/services/access-control.service';
 
@@ -109,6 +114,7 @@ export default class Loans {
     max(path.installmentCount, 32767, { message: 'La cantidad de cuotas es demasiado alta.' });
     required(path.startedOn, { message: 'Selecciona la fecha del préstamo.' });
     validate(path.startedOn, ({ value }) => futureLoanStartError(value()));
+    validate(path.startedOn, ({ value }) => sundayLoanStartError(value()));
     validate(path.installmentCount, ({ valueOf }) => {
       const summary = calculateLoanSummary(
         valueOf(path.principal),

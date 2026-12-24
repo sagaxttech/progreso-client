@@ -12,6 +12,7 @@ export {
   calculateLoanSummary,
   firstDueOn,
   futureLoanStartError,
+  sundayLoanStartError,
   toDateInput,
 } from '../../../core/calculations/loan-calculations';
 export type { LoanSummary } from '../../../core/calculations/loan-calculations';

@@ -72,3 +72,22 @@ export function futureLoanStartError(startedOn: string, today = currentLimaDate(
     ? { kind: 'futureDate', message: 'La fecha del préstamo no puede ser posterior a hoy.' }
     : undefined;
 }
+
+/** `isoDate` is a calendar date (`YYYY-MM-DD`), so its weekday does not depend on the device zone. */
+export function isSundayDate(isoDate: string): boolean {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate);
+  if (!match) return false;
+
+  const [, year, month, day] = match;
+  return new Date(Date.UTC(Number(year), Number(month) - 1, Number(day))).getUTCDay() === 0;
+}
+
+/**
+ * No collections and no loans happen on Sundays. Mirrors the `Loan start date cannot be a Sunday`
+ * check of the loan RPCs.
+ */
+export function sundayLoanStartError(startedOn: string) {
+  return isSundayDate(startedOn)
+    ? { kind: 'sundayDate', message: 'La fecha del préstamo no puede ser domingo.' }
+    : undefined;
+}

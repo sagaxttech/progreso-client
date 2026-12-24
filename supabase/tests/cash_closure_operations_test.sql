@@ -14,6 +14,10 @@ create extension if not exists pgtap with schema extensions;
 
 select plan(37);
 
+-- Loans here are dated relative to today and may fall on a Sunday; the Sunday
+-- rule has its own test (loan_sunday_start_test.sql).
+select set_config('app.test_allow_sunday_loan_start', 'on', true);
+
 -- Anchor every date in this test to the current Lima business date, so the
 -- suite never depends on the wall-clock time it happens to run at (mirrors
 -- the "future date" guards in register_cash_opening/allowance/expense and

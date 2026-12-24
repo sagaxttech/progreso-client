@@ -249,6 +249,7 @@ describe('SupabaseLoanRepository', () => {
       'Loan start date cannot be in the future',
       'La fecha del préstamo no puede ser posterior a hoy.',
     ],
+    ['Loan start date cannot be a Sunday', 'La fecha del préstamo no puede ser domingo.'],
     [
       'Cannot register cash movements once the cash closure has been validated',
       'El cierre de caja de ese día ya fue validado y no admite más movimientos.',
@@ -719,6 +720,7 @@ describe('SupabaseLoanRepository', () => {
       'Loan start date cannot be in the future',
       'La fecha del préstamo no puede ser posterior a hoy.',
     ],
+    ['Loan start date cannot be a Sunday', 'La fecha del préstamo no puede ser domingo.'],
     [
       'Collectors can only register loans dated today',
       'Solo podés registrar préstamos con la fecha de hoy. Si se entregó otro día, pedile al administrador que lo registre.',

@@ -14,6 +14,10 @@ create extension if not exists pgtap with schema extensions;
 
 select plan(35);
 
+-- Loans here are dated relative to today and may fall on a Sunday; the Sunday
+-- rule has its own test (loan_sunday_start_test.sql).
+select set_config('app.test_allow_sunday_loan_start', 'on', true);
+
 insert into auth.users (id, email)
 values
   ('50000000-0000-0000-0000-000000000001', 'loan.collector@test.local'),

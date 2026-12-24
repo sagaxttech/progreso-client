@@ -25,7 +25,11 @@ import { SelectModule } from 'primeng/select';
 import { SkeletonModule } from 'primeng/skeleton';
 import { TagModule } from 'primeng/tag';
 import { currentLimaDate } from '../../../core/calculations/date-time';
-import { calculateLoanSummary, firstDueOn } from '../../../core/calculations/loan-calculations';
+import {
+  calculateLoanSummary,
+  firstDueOn,
+  isSundayDate,
+} from '../../../core/calculations/loan-calculations';
 import { pageItems } from '../../../core/calculations/loan-detail-filtering';
 import { LoanFrequency } from '../../../core/models/loan.model';
 import { EsDate } from '../../../shared/pipes/es-date';
@@ -106,11 +110,18 @@ const emptyModel = (): NewClientFormModel => ({
           pButton
           type="button"
           class="min-h-11 w-full sm:w-auto"
+          [disabled]="loansClosedToday"
           (click)="openCreateDialog()"
         >
           <i class="pi pi-user-plus"></i> Nuevo cliente
         </button>
       </header>
+
+      @if (loansClosedToday) {
+        <p-message severity="info" styleClass="w-full">
+          Los domingos no se registran préstamos ni clientes nuevos.
+        </p-message>
+      }
 
       @if (store.error()) {
         <p-message severity="error" styleClass="w-full" role="alert">{{ store.error() }}</p-message>
@@ -532,6 +543,8 @@ export default class CollectorClients {
   private readonly messageService = inject(MessageService);
   readonly store = inject(CollectionDashboardStore);
 
+  /** A new client is registered with its loan, and no loans are registered on Sundays. */
+  protected readonly loansClosedToday = isSundayDate(currentLimaDate());
   protected readonly loadingRows = [1, 2];
   protected readonly pageSizeOptions = [6, 12, 24];
   protected readonly pageFirst = signal(0);
@@ -648,6 +661,7 @@ export default class CollectorClients {
   }
 
   protected openCreateDialog(): void {
+    if (this.loansClosedToday) return;
     this.store.clearError();
     this.clientModel.set(emptyModel());
     this.clientForm().reset();

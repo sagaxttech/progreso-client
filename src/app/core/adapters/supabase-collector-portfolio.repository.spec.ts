@@ -201,6 +201,7 @@ describe('SupabaseCollectorPortfolioRepository', () => {
       'Collectors can only register loans dated today',
       'Solo podés registrar préstamos con la fecha de hoy. Si se entregó otro día, pedile al administrador que lo registre.',
     ],
+    ['Loan start date cannot be a Sunday', 'Los domingos no se registran préstamos.'],
   ])('translates the creation error %s', async (databaseMessage, expectedMessage) => {
     rpc.mockResolvedValue({
       data: null,

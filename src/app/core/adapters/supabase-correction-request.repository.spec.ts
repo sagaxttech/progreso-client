@@ -221,6 +221,7 @@ describe('SupabaseCorrectionRequestRepository', () => {
       'Loan start date cannot be in the future',
       'La fecha del préstamo no puede ser posterior a hoy.',
     ],
+    ['Loan start date cannot be a Sunday', 'La fecha del préstamo no puede ser domingo.'],
     [
       'Cannot register cash movements once the cash closure has been validated',
       'El cierre de caja de esa fecha ya fue validado: el desembolso no se puede mover a ese día ni sacar de él.',

@@ -1044,6 +1044,10 @@ export class SupabaseLoanRepository implements LoanRepository {
       );
     }
 
+    if (message.includes('Loan start date cannot be a Sunday')) {
+      return new AppError('VALIDATION', 'La fecha del préstamo no puede ser domingo.', error);
+    }
+
     if (message.includes('Collectors can only register loans dated today')) {
       return new AppError(
         'VALIDATION',

@@ -48,7 +48,11 @@ import {
   PaymentMethodFilter,
   PaymentStatusFilter,
 } from '../../../core/calculations/loan-detail-filtering';
-import { calculateLoanSummary, firstDueOn } from '../../../core/calculations/loan-calculations';
+import {
+  calculateLoanSummary,
+  firstDueOn,
+  isSundayDate,
+} from '../../../core/calculations/loan-calculations';
 import { currentLimaDate } from '../../../core/calculations/date-time';
 import { newOperationId } from '../../../core/calculations/operation-id';
 import { CreateCollectorLoanResult } from '../../../core/models/collector-portfolio.model';
@@ -472,6 +476,8 @@ export default class ClientDetail implements OnChanges {
     const client = this.client();
     return !!client && client.risk !== 'defaulted';
   });
+  /** No collections and no loans on Sundays (the loan RPCs reject a Sunday start date). */
+  protected readonly loansClosedToday = isSundayDate(currentLimaDate());
 
   constructor() {
     this.correctionRequestsStore.changes$
@@ -629,7 +635,7 @@ export default class ClientDetail implements OnChanges {
 
   openRenewDialog() {
     const loan = this.loan();
-    if (!loan || !this.canRenew()) return;
+    if (!loan || !this.canRenew() || this.loansClosedToday) return;
 
     this.loanStore.clearError();
     this.renewResult.set(null);
@@ -698,7 +704,7 @@ export default class ClientDetail implements OnChanges {
   // ----------------------------------------------------------------
 
   openCreateLoanDialog() {
-    if (!this.canCreateLoan()) return;
+    if (!this.canCreateLoan() || this.loansClosedToday) return;
 
     this.store.clearError();
     this.createLoanResult.set(null);

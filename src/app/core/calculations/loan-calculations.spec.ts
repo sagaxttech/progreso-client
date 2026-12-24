@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { calculateLoanSummary, firstDueOn, futureLoanStartError } from './loan-calculations';
+import {
+  calculateLoanSummary,
+  firstDueOn,
+  futureLoanStartError,
+  isSundayDate,
+  sundayLoanStartError,
+} from './loan-calculations';
 
 describe('calculateLoanSummary', () => {
   it('matches the Postgres schedule when the installment ends in half a cent', () => {
@@ -70,5 +76,26 @@ describe('futureLoanStartError', () => {
 
   it('leaves an empty date to the required validation', () => {
     expect(futureLoanStartError('', '2026-12-12')).toBeUndefined();
+  });
+});
+
+describe('sundayLoanStartError', () => {
+  it('rejects a Sunday start date, because there are no collections on Sundays', () => {
+    expect(isSundayDate('2026-12-27')).toBe(true);
+    expect(sundayLoanStartError('2026-12-27')).toEqual({
+      kind: 'sundayDate',
+      message: 'La fecha del préstamo no puede ser domingo.',
+    });
+  });
+
+  it('accepts Monday to Saturday', () => {
+    for (const day of ['2026-12-21', '2026-12-23', '2026-12-26', '2026-12-28']) {
+      expect(sundayLoanStartError(day)).toBeUndefined();
+    }
+  });
+
+  it('leaves an empty or malformed date to the other validations', () => {
+    expect(sundayLoanStartError('')).toBeUndefined();
+    expect(isSundayDate('27/12/2026')).toBe(false);
   });
 });

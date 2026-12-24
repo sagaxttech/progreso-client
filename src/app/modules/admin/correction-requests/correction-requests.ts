@@ -22,7 +22,10 @@ import { PaginatorModule } from 'primeng/paginator';
 import { SelectModule } from 'primeng/select';
 import { TagModule } from 'primeng/tag';
 import { pageItems } from '../../../core/calculations/loan-detail-filtering';
-import { futureLoanStartError } from '../../../core/calculations/loan-calculations';
+import {
+  futureLoanStartError,
+  sundayLoanStartError,
+} from '../../../core/calculations/loan-calculations';
 import { matchesSearchWords, toSearchWords } from '../../../core/calculations/text';
 
 import {
@@ -657,6 +660,7 @@ export default class CorrectionRequests implements OnInit {
     max(path.installmentCount, 32767, { message: 'La cantidad de cuotas es demasiado alta.' });
     required(path.startedOn, { message: 'Seleccioná la fecha del préstamo.' });
     validate(path.startedOn, ({ value }) => futureLoanStartError(value()));
+    validate(path.startedOn, ({ value }) => sundayLoanStartError(value()));
     required(path.reasonCode, { message: 'Seleccioná el motivo auditado.' });
     maxLength(path.customReason, 1000, { message: 'El motivo no puede superar 1000 caracteres.' });
     validate(path.customReason, ({ valueOf }) =>
