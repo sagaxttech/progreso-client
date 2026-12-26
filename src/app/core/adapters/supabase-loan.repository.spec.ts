@@ -200,6 +200,89 @@ describe('SupabaseLoanRepository', () => {
     expect(from).not.toHaveBeenCalled();
   });
 
+  it('lists a voided loan, whose schedule was superseded, like its detail page', async () => {
+    rpc.mockResolvedValue({
+      data: [
+        {
+          id: 'loan-voided',
+          customer_id: 'customer-1',
+          client_name: 'Ana Flores',
+          client_dni: '45678901',
+          collector_id: 'collector-1',
+          collector_name: 'Luis Ramos',
+          principal_amount: 600,
+          interest_rate_percent: 20,
+          total_amount: 720,
+          installment_count: 7,
+          installment_amount: null,
+          frequency: 'weekly',
+          started_on: '2026-12-26',
+          end_date: null,
+          balance: 720,
+          status: 'voided',
+          created_at: '2026-12-26T16:49:00Z',
+          total_count: 1,
+        },
+      ],
+      error: null,
+    });
+
+    const page = await repository.listPage({
+      pageIndex: 0,
+      pageSize: 10,
+      search: '',
+      status: null,
+      collectorId: null,
+      frequency: null,
+    });
+
+    expect(page.items[0]).toMatchObject({
+      installmentAmount: 102.86,
+      balance: 0,
+      endDate: '2026-12-26',
+      status: 'voided',
+    });
+  });
+
+  it('still rejects a loan that is not voided and has no schedule', async () => {
+    rpc.mockResolvedValue({
+      data: [
+        {
+          id: 'loan-1',
+          customer_id: 'customer-1',
+          client_name: 'Ana Flores',
+          client_dni: '45678901',
+          collector_id: 'collector-1',
+          collector_name: 'Luis Ramos',
+          principal_amount: 120,
+          interest_rate_percent: 0,
+          total_amount: 120,
+          installment_count: 30,
+          installment_amount: null,
+          frequency: 'daily',
+          started_on: '2026-10-01',
+          end_date: null,
+          balance: 120,
+          status: 'active',
+          created_at: '2026-10-01T12:00:00Z',
+          total_count: 1,
+        },
+      ],
+      error: null,
+    });
+
+    await expect(
+      repository.listPage({
+        pageIndex: 0,
+        pageSize: 10,
+        search: '',
+        status: null,
+        collectorId: null,
+        frequency: null,
+      }),
+    ).rejects.toThrow('El préstamo no tiene un cronograma de cuotas válido.');
+  });
+
   it('loads active collector options independently from the current loan page', async () => {
     rpc.mockResolvedValue({
       data: [
