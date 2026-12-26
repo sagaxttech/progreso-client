@@ -666,10 +666,14 @@ export class SupabaseLoanRepository implements LoanRepository {
   // ==========================================================
 
   private toLoanListItem(row: LoanPageRow): LoanListItem {
-    if (row.installment_amount === null || row.end_date === null) {
+    const voided = row.status === 'voided';
+
+    // Voiding a loan supersedes its whole schedule; any other loan must still have one.
+    if (!voided && (row.installment_amount === null || row.end_date === null)) {
       throw new AppError('SUPABASE_RPC', 'El préstamo no tiene un cronograma de cuotas válido.');
     }
 
+    // Same fallbacks as getDetail, so a voided loan reads the same in the list and its page.
     return {
       id: row.id,
       clientId: row.customer_id,
@@ -680,13 +684,16 @@ export class SupabaseLoanRepository implements LoanRepository {
       principal: Number(row.principal_amount),
       interestRate: Number(row.interest_rate_percent),
       totalAmount: Number(row.total_amount),
-      installmentAmount: Number(row.installment_amount),
+      installmentAmount:
+        row.installment_amount === null
+          ? roundMoney(Number(row.total_amount) / Number(row.installment_count))
+          : Number(row.installment_amount),
       installmentCount: Number(row.installment_count),
       frequency: row.frequency,
-      balance: Number(row.balance),
+      balance: voided ? 0 : Number(row.balance),
       status: row.status,
       startedOn: row.started_on,
-      endDate: row.end_date,
+      endDate: row.end_date ?? row.started_on,
       createdAt: row.created_at,
     };
   }
