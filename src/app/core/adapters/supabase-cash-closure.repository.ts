@@ -535,6 +535,14 @@ export class SupabaseCashClosureRepository implements CashClosureRepository {
     const operationalError = this.operationalProfileError(message, error);
     if (operationalError) return operationalError;
 
+    if (this.isNegativeExpectedCash(message, error)) {
+      return new AppError(
+        'VALIDATION',
+        'El efectivo esperado del día quedó en negativo: los préstamos y gastos superan la apertura y lo cobrado. Pide a tu supervisor que revise la apertura y los gastos del día.',
+        error,
+      );
+    }
+
     if (message.includes('Only collectors may submit their cash closure')) {
       return new AppError(
         'AUTH_UNAUTHORIZED',
@@ -575,6 +583,14 @@ export class SupabaseCashClosureRepository implements CashClosureRepository {
 
     const operationalError = this.operationalProfileError(message, error);
     if (operationalError) return operationalError;
+
+    if (this.isNegativeExpectedCash(message, error)) {
+      return new AppError(
+        'VALIDATION',
+        'El efectivo esperado del día quedó en negativo: los préstamos y gastos superan la apertura y lo cobrado. Revisa que la apertura y los gastos del día estén bien registrados.',
+        error,
+      );
+    }
 
     if (message.includes('Only administrators or supervisors may validate cash closures')) {
       return new AppError(
@@ -622,6 +638,19 @@ export class SupabaseCashClosureRepository implements CashClosureRepository {
       'AUTH_UNAUTHORIZED',
       'Tu cuenta no está habilitada para operar todavía: completá el cambio de tu PIN o volvé a iniciar sesión. Si el problema sigue, contactá a un administrador.',
       error,
+    );
+  }
+
+  /**
+   * `cash_closures.expected_amount` must not be negative
+   * (`cash_closures_expected_non_negative_chk`), and submit/validate store the day's expected cash
+   * as is. It goes negative when loans and expenses exceed the opening float plus the cash
+   * collected, which usually means the opening or a collection is missing.
+   */
+  private isNegativeExpectedCash(message: string, error: unknown): boolean {
+    return (
+      this.errorCode(error) === '23514' &&
+      message.includes('cash_closures_expected_non_negative_chk')
     );
   }
 

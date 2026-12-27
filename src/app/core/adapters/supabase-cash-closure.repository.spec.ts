@@ -458,6 +458,29 @@ describe('SupabaseCashClosureRepository', () => {
     });
   });
 
+  it('explains a negative expected cash on submit and on validation', async () => {
+    const negativeExpectedCash = {
+      code: '23514',
+      message:
+        'new row for relation "cash_closures" violates check constraint "cash_closures_expected_non_negative_chk"',
+    };
+    getUser.mockResolvedValue({ data: { user: { id: 'collector-1' } }, error: null });
+    rpc.mockResolvedValue({ data: null, error: negativeExpectedCash });
+
+    await expect(
+      repository.submitClosure({ businessDate: '2026-12-26', deliveredAmount: 0, observation: '' }),
+    ).rejects.toMatchObject({
+      code: 'VALIDATION',
+      message: expect.stringContaining('Pide a tu supervisor que revise la apertura'),
+    });
+    await expect(
+      repository.validateClosure({ closureId: 'closure-1', observation: '' }),
+    ).rejects.toMatchObject({
+      code: 'VALIDATION',
+      message: expect.stringContaining('Revisa que la apertura y los gastos del día'),
+    });
+  });
+
   it('translates an unauthorized validation error', async () => {
     rpc.mockResolvedValue({
       data: null,
