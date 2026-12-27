@@ -8,7 +8,6 @@ const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f
 
 describe('CollectorCashClosure operationId lifecycle', () => {
   const requestExpense = vi.fn<CollectorCashClosureStore['requestExpense']>();
-  const requestAllowance = vi.fn<CollectorCashClosureStore['requestAllowance']>();
 
   function createComponent() {
     const store = {
@@ -21,7 +20,6 @@ describe('CollectorCashClosure operationId lifecycle', () => {
       load: vi.fn().mockResolvedValue(undefined),
       clearError: vi.fn(),
       requestExpense,
-      requestAllowance,
       submitClosure: vi.fn(),
     };
 
@@ -39,15 +37,11 @@ describe('CollectorCashClosure operationId lifecycle', () => {
       expenseModel: ReturnType<
         typeof signal<{ category: 'fuel'; amount: number; description: string }>
       >;
-      openAllowanceDialog(): void;
-      submitAllowance(): void;
-      allowanceModel: ReturnType<typeof signal<{ amount: number; notes: string }>>;
     };
   }
 
   beforeEach(() => {
     requestExpense.mockReset();
-    requestAllowance.mockReset();
   });
 
   afterEach(() => TestBed.resetTestingModule());
@@ -75,39 +69,6 @@ describe('CollectorCashClosure operationId lifecycle', () => {
     await submitAndSettle(4);
 
     const [failed, retried, next, reopened] = requestExpense.mock.calls.map(
-      ([input]) => input.operationId,
-    );
-    expect(failed).toMatch(UUID_V4);
-    expect(retried).toBe(failed);
-    expect(next).toMatch(UUID_V4);
-    expect(next).not.toBe(retried);
-    expect(reopened).toMatch(UUID_V4);
-    expect(reopened).not.toBe(next);
-  });
-
-  it('reuses the allowance operationId on retry and rotates it after success or reopening', async () => {
-    requestAllowance
-      .mockResolvedValueOnce(false)
-      .mockResolvedValueOnce(true)
-      .mockResolvedValueOnce(false)
-      .mockResolvedValueOnce(true);
-
-    const page = createComponent();
-    const submitAndSettle = async (expectedCalls: number) => {
-      page.allowanceModel.set({ amount: 30, notes: 'Movilidad ruta' });
-      page.submitAllowance();
-      await vi.waitFor(() => expect(requestAllowance).toHaveBeenCalledTimes(expectedCalls));
-      await new Promise((resolve) => setTimeout(resolve));
-    };
-
-    page.openAllowanceDialog();
-    await submitAndSettle(1);
-    await submitAndSettle(2);
-    await submitAndSettle(3);
-    page.openAllowanceDialog();
-    await submitAndSettle(4);
-
-    const [failed, retried, next, reopened] = requestAllowance.mock.calls.map(
       ([input]) => input.operationId,
     );
     expect(failed).toMatch(UUID_V4);

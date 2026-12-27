@@ -128,7 +128,7 @@ Por eso se necesita una capa local explícita y una estrategia de sincronizació
 - creación, edición o renovación de préstamos;
 - anulación de pagos;
 - solicitudes de corrección;
-- aprobación de gastos o viáticos;
+- aprobación o registro de gastos operativos (viáticos incluidos);
 - cierre de caja definitivo;
 - funciones administrativas y reportes actualizados;
 - descarga de fotografías o historiales completos.

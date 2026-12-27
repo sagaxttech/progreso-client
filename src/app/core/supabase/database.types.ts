@@ -163,6 +163,7 @@ export type Database = {
           cash_movement_id: string | null;
           category: Database['public']['Enums']['cash_expense_category'];
           collector_id: string;
+          converted_from_allowance_request_id: string | null;
           created_at: string;
           description: string | null;
           id: string;
@@ -180,6 +181,7 @@ export type Database = {
           cash_movement_id?: string | null;
           category: Database['public']['Enums']['cash_expense_category'];
           collector_id: string;
+          converted_from_allowance_request_id?: string | null;
           created_at?: string;
           description?: string | null;
           id?: string;
@@ -197,6 +199,7 @@ export type Database = {
           cash_movement_id?: string | null;
           category?: Database['public']['Enums']['cash_expense_category'];
           collector_id?: string;
+          converted_from_allowance_request_id?: string | null;
           created_at?: string;
           description?: string | null;
           id?: string;
@@ -221,6 +224,13 @@ export type Database = {
             columns: ['collector_id'];
             isOneToOne: false;
             referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'cash_expenses_converted_from_allowance_request_id_fkey';
+            columns: ['converted_from_allowance_request_id'];
+            isOneToOne: true;
+            referencedRelation: 'cash_allowance_requests';
             referencedColumns: ['id'];
           },
           {
@@ -1535,6 +1545,26 @@ export type Database = {
           cash_movement_id: string;
           collector_id: string;
           expected_cash: number;
+        }[];
+      };
+      register_cash_expense: {
+        Args: {
+          p_amount: number;
+          p_business_date: string;
+          p_category: Database['public']['Enums']['cash_expense_category'];
+          p_collector_id: string;
+          p_description?: string;
+          p_operation_id?: string;
+        };
+        Returns: {
+          amount: number;
+          business_date: string;
+          cash_movement_id: string;
+          category: Database['public']['Enums']['cash_expense_category'];
+          collector_id: string;
+          expected_cash: number;
+          expense_id: string;
+          status: Database['public']['Enums']['cash_expense_status'];
         }[];
       };
       register_cash_opening: {

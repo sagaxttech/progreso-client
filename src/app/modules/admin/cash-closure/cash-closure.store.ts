@@ -4,15 +4,16 @@ import { currentLimaDate } from '../../../core/calculations/date-time';
 import { AppError } from '../../../core/errors/app-error';
 import {
   CollectorCashDay,
+  RegisterCashExpenseInput,
   RegisterCashOpeningInput,
-  ReviewCashAllowanceRequestInput,
   ReviewCashExpenseInput,
 } from '../../../core/models/cash-closure.model';
 import { CASH_CLOSURE_REPOSITORY } from '../../../core/repositories/cash-closure.repository';
 
 /**
  * Admin/supervisor overview of every active collector's cash closure for a given business date:
- * register opening float, review allowance/expense requests, and validate submitted closures.
+ * register opening float and operating expenses, review expense requests, and validate submitted
+ * closures.
  */
 @Injectable()
 export class CashClosureStore {
@@ -37,13 +38,6 @@ export class CashClosureStore {
   readonly pendingExpenseCount = computed(() =>
     this.days().reduce(
       (total, day) => total + day.expenses.filter((expense) => expense.status === 'pending').length,
-      0,
-    ),
-  );
-  readonly pendingAllowanceCount = computed(() =>
-    this.days().reduce(
-      (total, day) =>
-        total + day.allowanceRequests.filter((request) => request.status === 'pending').length,
       0,
     ),
   );
@@ -85,10 +79,10 @@ export class CashClosureStore {
     );
   }
 
-  async reviewAllowanceRequest(input: ReviewCashAllowanceRequestInput): Promise<boolean> {
+  async registerExpense(input: Omit<RegisterCashExpenseInput, 'businessDate'>): Promise<boolean> {
     return this.mutate(
-      () => this.repository.reviewAllowanceRequest(input),
-      'La revisión del viático se guardó, pero no se pudo actualizar la información.',
+      () => this.repository.registerExpense({ ...input, businessDate: this.businessDate() }),
+      'El gasto se registró, pero no se pudo actualizar la información.',
     );
   }
 

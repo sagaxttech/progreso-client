@@ -9,7 +9,7 @@
         Cierre de caja
       </h1>
       <p class="mt-1 max-w-2xl text-sm text-muted-color">
-        Apertura, solicitudes de viáticos, cobranza, desembolsos y gastos de cada cobrador, por día.
+        Apertura, cobranza, desembolsos y gastos operativos de cada cobrador, por día.
       </p>
     </div>
     <label class="flex flex-col gap-2 text-sm font-medium text-color">
@@ -84,11 +84,6 @@
                   {{ pendingCountFor(day) }} gasto(s) pendiente(s)
                 </p>
               }
-              @if (pendingAllowanceCountFor(day) > 0) {
-                <p class="mt-1 text-xs font-semibold text-primary-600 dark:text-primary-400">
-                  {{ pendingAllowanceCountFor(day) }} viático(s) pendiente(s)
-                </p>
-              }
             </button>
           }
         </div>
@@ -130,12 +125,14 @@
                   {{ day.breakdown.openingAmount | penCurrency }}
                 </dd>
               </div>
-              <div>
-                <dt class="text-xs text-muted-color">Viáticos entregados</dt>
-                <dd class="mt-1 font-semibold text-color">
-                  {{ day.breakdown.allowanceAmount | penCurrency }}
-                </dd>
-              </div>
+              @if (day.breakdown.allowanceAmount > 0) {
+                <div>
+                  <dt class="text-xs text-muted-color">Viáticos entregados (antes del cambio)</dt>
+                  <dd class="mt-1 font-semibold text-color">
+                    {{ day.breakdown.allowanceAmount | penCurrency }}
+                  </dd>
+                </div>
+              }
               <div>
                 <dt class="text-xs text-muted-color">Cobrado en efectivo</dt>
                 <dd class="mt-1 font-semibold text-green-600 dark:text-green-400">
@@ -170,7 +167,7 @@
                 }
               </div>
               <div>
-                <dt class="text-xs text-muted-color">Gastos aprobados</dt>
+                <dt class="text-xs text-muted-color">Gastos operativos aprobados</dt>
                 <dd class="mt-1 font-semibold text-red-600 dark:text-red-400">
                   − {{ day.breakdown.operatingExpenseAmount | penCurrency }}
                 </dd>
@@ -268,81 +265,31 @@
             }
           </div>
 
-          <!-- Allowance requests -->
-          <div
-            class="rounded-xl border border-surface bg-surface-0 p-4 shadow-sm dark:bg-surface-900"
-          >
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h3 class="font-semibold text-color">Solicitudes de viático</h3>
-                <p class="mt-1 text-sm text-muted-color">
-                  El cobrador solicita y vos aprobás o rechazás. Solo una aprobación suma efectivo.
-                </p>
-              </div>
-              @if (pendingAllowanceCountFor(day) > 0) {
-                <p-tag severity="warn" [value]="pendingAllowanceCountFor(day) + ' pendiente(s)'" />
-              }
-            </div>
-            @if (day.allowanceRequests.length === 0) {
-              <p class="mt-3 text-sm text-muted-color">
-                No hay solicitudes de viático para este día.
-              </p>
-            } @else {
-              <ul class="mt-3 divide-y divide-surface">
-                @for (request of day.allowanceRequests; track request.id) {
-                  <li
-                    class="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between"
-                  >
-                    <div class="min-w-0">
-                      <p class="font-medium text-color">{{ request.amount | penCurrency }}</p>
-                      <p class="text-xs text-muted-color">{{ request.notes || 'Sin nota' }}</p>
-                      @if (request.status === 'rejected') {
-                        <p class="mt-1 text-xs text-red-600 dark:text-red-400">
-                          Motivo: {{ request.rejectionReason }}
-                        </p>
-                      }
-                    </div>
-                    <div class="flex flex-wrap items-center gap-2">
-                      <p-tag
-                        [severity]="expenseStatusSeverity(request.status)"
-                        [value]="expenseStatusLabel(request.status)"
-                      />
-                      @if (request.status === 'pending') {
-                        @if (access.can('cash_closure.validate')) {
-                          <button
-                            pButton
-                            size="small"
-                            severity="success"
-                            variant="outlined"
-                            (click)="approveAllowanceRequest(request)"
-                          >
-                            <i class="pi pi-check"></i> Aprobar
-                          </button>
-                        }
-                        @if (access.can('cash_closure.validate')) {
-                          <button
-                            pButton
-                            size="small"
-                            severity="danger"
-                            variant="outlined"
-                            (click)="openAllowanceRejectDialog(request)"
-                          >
-                            <i class="pi pi-times"></i> Rechazar
-                          </button>
-                        }
-                      }
-                    </div>
-                  </li>
-                }
-              </ul>
-            }
-          </div>
-
           <!-- Expenses -->
           <div
             class="rounded-xl border border-surface bg-surface-0 p-4 shadow-sm dark:bg-surface-900"
           >
-            <h3 class="font-semibold text-color">Gastos operativos (viáticos utilizados)</h3>
+            <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+              <div>
+                <h3 class="font-semibold text-color">Gastos operativos</h3>
+                <p class="mt-1 text-sm text-muted-color">
+                  Viáticos, combustible, reparaciones y otros gastos de la ruta. Se descuentan del
+                  efectivo esperado cuando están aprobados.
+                </p>
+              </div>
+              @if (access.can('cash_closure.validate') && day.closure?.status !== 'validated') {
+                <button
+                  pButton
+                  size="small"
+                  severity="secondary"
+                  variant="outlined"
+                  class="w-full shrink-0 sm:w-auto"
+                  (click)="openExpenseDialog()"
+                >
+                  <i class="pi pi-receipt"></i> Registrar gasto
+                </button>
+              }
+            </div>
             @if (day.expenses.length === 0) {
               <p class="mt-3 text-sm text-muted-color">No se registraron gastos para este día.</p>
             } @else {
@@ -477,33 +424,69 @@
   </p-dialog>
 }
 
-<!-- Reject allowance request dialog -->
-@defer (when allowanceRejectDialogVisible()) {
+<!-- Register expense dialog -->
+@defer (when expenseDialogVisible()) {
   <p-dialog
-    header="Rechazar solicitud de viático"
+    header="Registrar gasto operativo"
     [modal]="true"
-    [visible]="allowanceRejectDialogVisible()"
-    (visibleChange)="allowanceRejectDialogVisible.set($event)"
+    [draggable]="false"
+    [visible]="expenseDialogVisible()"
+    (visibleChange)="expenseDialogVisible.set($event)"
     [breakpoints]="{ '640px': '100vw' }"
     styleClass="w-[calc(100vw-1.5rem)] max-w-md"
   >
-    <form class="flex flex-col gap-4" (submit)="submitAllowanceReject(); $event.preventDefault()">
+    <form class="flex flex-col gap-4" (submit)="submitExpense(); $event.preventDefault()">
       @if (store.error()) {
         <p-message severity="error" styleClass="w-full" role="alert">{{ store.error() }}</p-message>
       }
+      <p class="text-sm text-muted-color">
+        Queda aprobado al guardarlo y se descuenta del efectivo esperado de
+        {{ store.selectedDay()?.collectorName }} del {{ store.businessDate() }}.
+      </p>
       <div>
-        <label for="allowance-reject-reason" class="mb-2 block text-sm font-medium text-color">
-          Motivo del rechazo
-        </label>
-        <textarea
-          id="allowance-reject-reason"
-          rows="3"
-          [formField]="allowanceRejectForm.reason"
-          class="w-full resize-y rounded-md border border-surface px-3 py-2.5 text-color outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 dark:bg-surface-950"
-        ></textarea>
-        @if (allowanceRejectForm.reason().touched() && allowanceRejectForm.reason().invalid()) {
+        <label for="expense-category" class="mb-2 block text-sm font-medium text-color"
+          >Categoría</label
+        >
+        <p-select
+          inputId="expense-category"
+          [formField]="expenseForm.category"
+          [options]="categoryOptions"
+          optionLabel="label"
+          optionValue="value"
+          appendTo="body"
+          styleClass="w-full"
+        />
+      </div>
+      <div>
+        <label for="expense-amount" class="mb-2 block text-sm font-medium text-color">Monto</label>
+        <p-inputnumber
+          inputId="expense-amount"
+          [formField]="expenseForm.amount"
+          mode="currency"
+          currency="PEN"
+          locale="es-PE"
+          styleClass="w-full"
+        />
+        @if (expenseForm.amount().touched() && expenseForm.amount().invalid()) {
           <small class="mt-1 block text-red-600">{{
-            allowanceRejectForm.reason().errors()[0]?.message
+            expenseForm.amount().errors()[0]?.message
+          }}</small>
+        }
+      </div>
+      <div>
+        <label for="expense-description" class="mb-2 block text-sm font-medium text-color"
+          >Descripción (opcional)</label
+        >
+        <input
+          id="expense-description"
+          pInputText
+          [formField]="expenseForm.description"
+          placeholder="Ej: viático del día, cambio de llanta"
+          class="w-full rounded-md border border-surface px-3 py-2.5 text-color outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 dark:bg-surface-950"
+        />
+        @if (expenseForm.description().touched() && expenseForm.description().invalid()) {
+          <small class="mt-1 block text-red-600">{{
+            expenseForm.description().errors()[0]?.message
           }}</small>
         }
       </div>
@@ -514,23 +497,22 @@
           severity="secondary"
           variant="text"
           class="w-full sm:w-auto"
-          (click)="allowanceRejectDialogVisible.set(false)"
+          (click)="expenseDialogVisible.set(false)"
         >
           Cancelar
         </button>
         <button
           pButton
           type="submit"
-          severity="danger"
           class="w-full sm:w-auto"
-          [disabled]="store.saving() || allowanceRejectForm().invalid()"
+          [disabled]="store.saving() || expenseForm().invalid()"
         >
           @if (store.saving()) {
             <i class="pi pi-spin pi-spinner"></i>
           } @else {
-            <i class="pi pi-times"></i>
+            <i class="pi pi-check"></i>
           }
-          Rechazar
+          Registrar
         </button>
       </div>
     </form>

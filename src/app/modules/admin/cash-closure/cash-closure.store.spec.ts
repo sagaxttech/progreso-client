@@ -49,22 +49,6 @@ const dayA: CollectorCashDay = {
     operatingExpenseAmount: 50,
   }),
   closure: null,
-  allowanceRequests: [
-    {
-      id: 'allowance-request-1',
-      collectorId: 'collector-1',
-      businessDate: '2026-10-25',
-      amount: 35,
-      notes: 'Movilidad',
-      status: 'pending',
-      cashMovementId: null,
-      requestedBy: 'collector-1',
-      reviewedBy: null,
-      reviewedAt: null,
-      rejectionReason: null,
-      createdAt: '2026-10-25T17:00:00Z',
-    },
-  ],
   expenses: [
     {
       id: 'expense-1',
@@ -90,7 +74,6 @@ const dayB: CollectorCashDay = {
   businessDate: '2026-10-25',
   breakdown: makeBreakdown({ collectorId: 'collector-2' }),
   closure: null,
-  allowanceRequests: [],
   expenses: [],
 };
 
@@ -115,11 +98,8 @@ describe('CashClosureStore', () => {
     getOwnDay: ReturnType<typeof vi.fn<CashClosureRepository['getOwnDay']>>;
     listDay: ReturnType<typeof vi.fn<CashClosureRepository['listDay']>>;
     registerOpening: ReturnType<typeof vi.fn<CashClosureRepository['registerOpening']>>;
-    requestAllowance: ReturnType<typeof vi.fn<CashClosureRepository['requestAllowance']>>;
-    reviewAllowanceRequest: ReturnType<
-      typeof vi.fn<CashClosureRepository['reviewAllowanceRequest']>
-    >;
     requestExpense: ReturnType<typeof vi.fn<CashClosureRepository['requestExpense']>>;
+    registerExpense: ReturnType<typeof vi.fn<CashClosureRepository['registerExpense']>>;
     reviewExpense: ReturnType<typeof vi.fn<CashClosureRepository['reviewExpense']>>;
     submitClosure: ReturnType<typeof vi.fn<CashClosureRepository['submitClosure']>>;
     validateClosure: ReturnType<typeof vi.fn<CashClosureRepository['validateClosure']>>;
@@ -131,9 +111,8 @@ describe('CashClosureStore', () => {
       getOwnDay: vi.fn(),
       listDay: vi.fn().mockResolvedValue([dayA, dayB]),
       registerOpening: vi.fn(),
-      requestAllowance: vi.fn(),
-      reviewAllowanceRequest: vi.fn(),
       requestExpense: vi.fn(),
+      registerExpense: vi.fn(),
       reviewExpense: vi.fn(),
       submitClosure: vi.fn(),
       validateClosure: vi.fn(),
@@ -158,11 +137,6 @@ describe('CashClosureStore', () => {
   it('counts pending expenses across every collector', async () => {
     await store.load();
     expect(store.pendingExpenseCount()).toBe(1);
-  });
-
-  it('counts pending allowance requests across every collector', async () => {
-    await store.load();
-    expect(store.pendingAllowanceCount()).toBe(1);
   });
 
   it('switches the selected collector', async () => {
@@ -287,29 +261,56 @@ describe('CashClosureStore', () => {
     expect(store.days()).toEqual([reviewedDayA, dayB]);
   });
 
-  it('reviews an allowance request and reloads', async () => {
-    const reviewedDayA: CollectorCashDay = {
-      ...dayA,
-      allowanceRequests: [{ ...dayA.allowanceRequests[0], status: 'approved' }],
+  it('registers an expense for the selected date and reloads', async () => {
+    const expensedDayB: CollectorCashDay = {
+      ...dayB,
+      breakdown: makeBreakdown({ collectorId: 'collector-2', operatingExpenseAmount: 40 }),
     };
-    repository.reviewAllowanceRequest.mockResolvedValue(undefined);
-    await store.load();
-    repository.listDay.mockResolvedValueOnce([reviewedDayA, dayB]);
+    repository.registerExpense.mockResolvedValue(undefined);
+    store.setBusinessDate('2026-12-26');
+    await settle();
+    repository.listDay.mockResolvedValueOnce([dayA, expensedDayB]);
 
-    const result = await store.reviewAllowanceRequest({
-      requestId: 'allowance-request-1',
-      approve: true,
-      reason: '',
+    const result = await store.registerExpense({
+      collectorId: 'collector-2',
+      category: 'other',
+      amount: 40,
+      description: 'Viático del día',
+      operationId: 'op-1',
     });
 
     expect(result).toBe(true);
-    expect(repository.reviewAllowanceRequest).toHaveBeenCalledWith({
-      requestId: 'allowance-request-1',
-      approve: true,
-      reason: '',
+    expect(repository.registerExpense).toHaveBeenCalledWith({
+      collectorId: 'collector-2',
+      category: 'other',
+      amount: 40,
+      description: 'Viático del día',
+      operationId: 'op-1',
+      businessDate: '2026-12-26',
     });
-    expect(repository.listDay).toHaveBeenCalledTimes(2);
-    expect(store.days()).toEqual([reviewedDayA, dayB]);
+    expect(repository.listDay).toHaveBeenLastCalledWith('2026-12-26');
+    expect(store.days()).toEqual([dayA, expensedDayB]);
+  });
+
+  it('sets an error when registering an expense fails', async () => {
+    repository.registerExpense.mockRejectedValue(
+      new AppError(
+        'VALIDATION',
+        'No se puede registrar el gasto: el cierre de ese día ya fue validado.',
+      ),
+    );
+
+    const result = await store.registerExpense({
+      collectorId: 'collector-1',
+      category: 'fuel',
+      amount: 20,
+      description: '',
+    });
+
+    expect(result).toBe(false);
+    expect(store.error()).toBe(
+      'No se puede registrar el gasto: el cierre de ese día ya fue validado.',
+    );
   });
 
   it('validates a closure and reloads', async () => {
@@ -340,14 +341,15 @@ describe('CashClosureStore', () => {
       message: 'La apertura se registró, pero no se pudo actualizar la información.',
     },
     {
-      action: 'reviewAllowanceRequest',
+      action: 'registerExpense',
       write: (target: CashClosureStore) =>
-        target.reviewAllowanceRequest({
-          requestId: 'allowance-request-1',
-          approve: true,
-          reason: '',
+        target.registerExpense({
+          collectorId: 'collector-1',
+          category: 'other',
+          amount: 40,
+          description: '',
         }),
-      message: 'La revisión del viático se guardó, pero no se pudo actualizar la información.',
+      message: 'El gasto se registró, pero no se pudo actualizar la información.',
     },
     {
       action: 'reviewExpense',
@@ -362,7 +364,7 @@ describe('CashClosureStore', () => {
     },
   ])('reports $action as saved when only the reload fails', async ({ write, message }) => {
     repository.registerOpening.mockResolvedValue(undefined);
-    repository.reviewAllowanceRequest.mockResolvedValue(undefined);
+    repository.registerExpense.mockResolvedValue(undefined);
     repository.reviewExpense.mockResolvedValue(undefined);
     repository.validateClosure.mockResolvedValue(undefined);
     repository.listDay.mockRejectedValue(

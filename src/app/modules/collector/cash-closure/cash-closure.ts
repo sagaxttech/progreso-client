@@ -23,11 +23,7 @@ import { ToastModule } from 'primeng/toast';
 import { summarizeCashDay } from '../../../core/calculations/cash-closure-calculations';
 import { pageItems } from '../../../core/calculations/loan-detail-filtering';
 import { newOperationId } from '../../../core/calculations/operation-id';
-import {
-  CashAllowanceRequest,
-  CashExpense,
-  CashExpenseCategory,
-} from '../../../core/models/cash-closure.model';
+import { CashExpense, CashExpenseCategory } from '../../../core/models/cash-closure.model';
 import { EsDate } from '../../../shared/pipes/es-date';
 import { PenCurrency } from '../../../shared/pipes/pen-currency';
 import { CollectorCashClosureStore } from './collector-cash-closure.store';
@@ -36,11 +32,6 @@ interface ExpenseFormModel {
   category: CashExpenseCategory;
   amount: number;
   description: string;
-}
-
-interface AllowanceFormModel {
-  amount: number;
-  notes: string;
 }
 
 interface SubmitFormModel {
@@ -53,7 +44,6 @@ const emptyExpenseModel = (): ExpenseFormModel => ({
   amount: 0,
   description: '',
 });
-const emptyAllowanceModel = (): AllowanceFormModel => ({ amount: 0, notes: '' });
 
 const CATEGORY_OPTIONS: Array<{ label: string; value: CashExpenseCategory }> = [
   { label: 'Combustible', value: 'fuel' },
@@ -119,20 +109,6 @@ export default class CollectorCashClosure {
     pageItems(this.filteredExpenses(), this.expensePageFirst(), this.expensePageRows()),
   );
 
-  protected readonly pendingAllowanceRequest = computed(() =>
-    this.store.day()?.allowanceRequests.find((request) => request.status === 'pending'),
-  );
-
-  // Request allowance dialog
-  private allowanceOperationId = newOperationId();
-  protected readonly allowanceDialogVisible = signal(false);
-  protected readonly allowanceModel = signal<AllowanceFormModel>(emptyAllowanceModel());
-  protected readonly allowanceForm = form(this.allowanceModel, (path) => {
-    min(path.amount, 0.01, { message: 'El monto debe ser mayor que cero.' });
-    required(path.notes, { message: 'Ingresá para qué necesitás el viático.' });
-    maxLength(path.notes, 300, { message: 'La justificación no puede superar 300 caracteres.' });
-  });
-
   // Request expense dialog
   private expenseOperationId = newOperationId();
   protected readonly expenseDialogVisible = signal(false);
@@ -168,45 +144,6 @@ export default class CollectorCashClosure {
 
   constructor() {
     void this.store.load();
-  }
-
-  // ----------------------------------------------------------------
-  // Request allowance
-  // ----------------------------------------------------------------
-
-  protected openAllowanceDialog(): void {
-    this.store.clearError();
-    this.allowanceModel.set(emptyAllowanceModel());
-    this.allowanceForm().reset();
-    this.allowanceOperationId = newOperationId();
-    this.allowanceDialogVisible.set(true);
-  }
-
-  protected submitAllowance(): void {
-    void submit(this.allowanceForm, async () => {
-      const model = this.allowanceModel();
-      const ok = await this.store.requestAllowance({
-        amount: model.amount,
-        notes: model.notes.trim(),
-        operationId: this.allowanceOperationId,
-      });
-
-      if (ok) {
-        this.allowanceOperationId = newOperationId();
-        this.allowanceDialogVisible.set(false);
-        this.messageService.add({
-          severity: 'success',
-          summary: 'Viático solicitado',
-          detail: 'Quedó pendiente de aprobación del administrador o supervisor.',
-        });
-      } else if (this.store.error()) {
-        this.messageService.add({
-          severity: 'error',
-          summary: 'No se pudo solicitar',
-          detail: this.store.error() ?? '',
-        });
-      }
-    });
   }
 
   // ----------------------------------------------------------------
@@ -302,18 +239,6 @@ export default class CollectorCashClosure {
 
   protected expenseStatusLabel(status: CashExpense['status']): string {
     return { pending: 'Pendiente', approved: 'Aprobado', rejected: 'Rechazado' }[status];
-  }
-
-  protected allowanceStatusLabel(status: CashAllowanceRequest['status']): string {
-    return { pending: 'Pendiente', approved: 'Aprobado', rejected: 'Rechazado' }[status];
-  }
-
-  protected allowanceStatusSeverity(
-    status: CashAllowanceRequest['status'],
-  ): 'warn' | 'success' | 'danger' {
-    return { pending: 'warn' as const, approved: 'success' as const, rejected: 'danger' as const }[
-      status
-    ];
   }
 
   protected expenseStatusSeverity(status: CashExpense['status']): 'warn' | 'success' | 'danger' {

@@ -8,9 +8,10 @@ select set_config(
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(20);
+select plan(11);
 
--- Idempotent cash expenses and allowance requests (odd/tasks/cash-expense-allowance-idempotency.md).
+-- Idempotent cash expense requests (odd/tasks/cash-expense-allowance-idempotency.md).
+-- Allowance requests were retired on 2026-12-27 (operating_expense_registration_test.sql).
 
 select set_config(
   'cobranzapro_test.today',
@@ -46,20 +47,6 @@ select has_function(
   'request_cash_expense accepts an optional p_operation_id'
 );
 
-select hasnt_function(
-  'public',
-  'request_cash_allowance',
-  array['date', 'numeric', 'text'],
-  'The previous 3-arg request_cash_allowance overload is removed'
-);
-
-select has_function(
-  'public',
-  'request_cash_allowance',
-  array['date', 'numeric', 'text', 'uuid'],
-  'request_cash_allowance accepts an optional p_operation_id'
-);
-
 select ok(
   has_function_privilege(
     'authenticated',
@@ -77,25 +64,6 @@ select ok(
     'EXECUTE'
   ),
   'Only authenticated callers may execute request_cash_expense'
-);
-
-select ok(
-  has_function_privilege(
-    'authenticated',
-    'public.request_cash_allowance(date,numeric,text,uuid)',
-    'EXECUTE'
-  )
-  and not has_function_privilege(
-    'anon',
-    'public.request_cash_allowance(date,numeric,text,uuid)',
-    'EXECUTE'
-  )
-  and not has_function_privilege(
-    'service_role',
-    'public.request_cash_allowance(date,numeric,text,uuid)',
-    'EXECUTE'
-  ),
-  'Only authenticated callers may execute request_cash_allowance'
 );
 
 -- ============================================================
@@ -230,96 +198,6 @@ select lives_ok(
   'Calls to request_cash_expense without an operation id remain backward-compatible'
 );
 
--- ============================================================
--- 3. Cash allowance request idempotency (including post-review replay)
--- ============================================================
-
-select set_config(
-  'test.allowance.first',
-  (
-    select request_id::text
-    from public.request_cash_allowance(
-      current_setting('cobranzapro_test.today')::date,
-      30.00,
-      'Viatico ruta norte',
-      'f2000000-0000-0000-0000-000000000001'
-    )
-  ),
-  true
-);
-
-select is(
-  (
-    select request_id::text
-    from public.request_cash_allowance(
-      current_setting('cobranzapro_test.today')::date,
-      30.00,
-      'Nota distinta en reintento',
-      'f2000000-0000-0000-0000-000000000001'
-    )
-  ),
-  current_setting('test.allowance.first'),
-  'Repeating request_cash_allowance returns the original pending request instead of 23505'
-);
-
-select throws_ok(
-  $$ select * from public.request_cash_allowance(
-       current_setting('cobranzapro_test.today')::date,
-       45.00,
-       'Otro monto',
-       'f2000000-0000-0000-0000-000000000001'
-     ) $$,
-  '22023',
-  'Operation id was already used for a different allowance request',
-  'Reusing an allowance operation id with another amount is rejected'
-);
-
-set local request.jwt.claim.sub = 'c7000000-0000-0000-0000-000000000002';
-
-select throws_ok(
-  $$ select * from public.request_cash_allowance(
-       current_setting('cobranzapro_test.today')::date,
-       30.00,
-       'Otro cobrador',
-       'f2000000-0000-0000-0000-000000000001'
-     ) $$,
-  '22023',
-  'Operation id was already used for a different allowance request',
-  'Another collector cannot reuse an allowance operation id'
-);
-
--- Admin approves the allowance request; a delayed retry from Collector A must still return the
--- approved original request rather than inserting a second allowance request!
-set local request.jwt.claim.sub = 'c7000000-0000-0000-0000-000000000003';
-
-select lives_ok(
-  $$ select * from public.review_cash_allowance_request(
-       current_setting('test.allowance.first')::uuid,
-       true,
-       null
-     ) $$,
-  'Administrator approves the original allowance request'
-);
-
-set local request.jwt.claim.sub = 'c7000000-0000-0000-0000-000000000001';
-
-select is(
-  (
-    select row(request_id, status)::text
-    from public.request_cash_allowance(
-      current_setting('cobranzapro_test.today')::date,
-      30.00,
-      'Reintento tardio tras aprobacion',
-      'f2000000-0000-0000-0000-000000000001'
-    )
-  ),
-  row(
-    current_setting('test.allowance.first')::uuid,
-    'approved'::public.cash_allowance_request_status
-  )::text,
-  'Delayed retry after approval returns the approved original allowance instead of creating a second request'
-);
-
 reset role;
 
 select is(
@@ -333,16 +211,6 @@ select is(
   ),
   array[4::bigint, 2::bigint],
   'Rejected and repeated expense calls left no extra rows: two keyed and two unkeyed'
-);
-
-select is(
-  (
-    select count(*)
-    from public.cash_allowance_requests
-    where collector_id = 'c7000000-0000-0000-0000-000000000001'
-  ),
-  1::bigint,
-  'Repeated and post-approval allowance retries left exactly one allowance request'
 );
 
 select * from finish();

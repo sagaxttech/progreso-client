@@ -2,16 +2,14 @@ import { inject, Service } from '@angular/core';
 import { SupabaseClient } from '@supabase/supabase-js';
 import { AppError } from '../errors/app-error';
 import {
-  CashAllowanceRequest,
   CashClosure,
   CashCollectorOption,
   CashDayBreakdown,
   CashExpense,
   CollectorCashDay,
+  RegisterCashExpenseInput,
   RegisterCashOpeningInput,
-  RequestCashAllowanceInput,
   RequestCashExpenseInput,
-  ReviewCashAllowanceRequestInput,
   ReviewCashExpenseInput,
   SubmitCashClosureInput,
   ValidateCashClosureInput,
@@ -22,7 +20,6 @@ import { Database } from '../supabase/database.types';
 import { SUPABASE } from '../supabase/supabase-client';
 
 type BreakdownRow = Database['public']['Views']['collector_cash_day_breakdown']['Row'];
-type AllowanceRequestRow = Database['public']['Tables']['cash_allowance_requests']['Row'];
 type ClosureRow = Database['public']['Tables']['cash_closures']['Row'];
 type ExpenseRow = Database['public']['Tables']['cash_expenses']['Row'];
 
@@ -87,51 +84,6 @@ export class SupabaseCashClosureRepository implements CashClosureRepository {
     }
   }
 
-  async requestAllowance(input: RequestCashAllowanceInput): Promise<CashAllowanceRequest> {
-    const { data, error } = await this.supabase.rpc('request_cash_allowance', {
-      p_business_date: input.businessDate,
-      p_amount: input.amount,
-      p_notes: input.notes.trim() || undefined,
-      ...(input.operationId ? { p_operation_id: input.operationId } : {}),
-    });
-
-    if (error) {
-      throw this.allowanceRequestError(error);
-    }
-
-    const row = data?.[0];
-    if (!row) {
-      throw new AppError('SUPABASE_RPC', 'La solicitud no devolvió el viático registrado.');
-    }
-
-    return {
-      id: row.request_id,
-      collectorId: row.collector_id,
-      businessDate: row.business_date,
-      amount: Number(row.amount),
-      notes: input.notes.trim() || null,
-      status: row.status,
-      cashMovementId: null,
-      requestedBy: row.collector_id,
-      reviewedBy: null,
-      reviewedAt: null,
-      rejectionReason: null,
-      createdAt: row.created_at,
-    };
-  }
-
-  async reviewAllowanceRequest(input: ReviewCashAllowanceRequestInput): Promise<void> {
-    const { error } = await this.supabase.rpc('review_cash_allowance_request', {
-      p_request_id: input.requestId,
-      p_approve: input.approve,
-      p_reason: input.reason.trim() || undefined,
-    });
-
-    if (error) {
-      throw this.allowanceReviewError(error);
-    }
-  }
-
   async requestExpense(input: RequestCashExpenseInput): Promise<CashExpense> {
     const { data, error } = await this.supabase.rpc('request_cash_expense', {
       p_business_date: input.businessDate,
@@ -166,6 +118,21 @@ export class SupabaseCashClosureRepository implements CashClosureRepository {
       rejectionReason: null,
       createdAt: new Date().toISOString(),
     };
+  }
+
+  async registerExpense(input: RegisterCashExpenseInput): Promise<void> {
+    const { error } = await this.supabase.rpc('register_cash_expense', {
+      p_collector_id: input.collectorId,
+      p_business_date: input.businessDate,
+      p_category: input.category,
+      p_amount: input.amount,
+      p_description: input.description.trim() || undefined,
+      ...(input.operationId ? { p_operation_id: input.operationId } : {}),
+    });
+
+    if (error) {
+      throw this.registerExpenseError(error);
+    }
   }
 
   async reviewExpense(input: ReviewCashExpenseInput): Promise<void> {
@@ -250,21 +217,18 @@ export class SupabaseCashClosureRepository implements CashClosureRepository {
       .select('*')
       .eq('business_date', businessDate)
       .order('created_at', { ascending: false });
-    let allowanceRequestsQuery = this.supabase
-      .from('cash_allowance_requests')
-      .select('*')
-      .eq('business_date', businessDate)
-      .order('created_at', { ascending: false });
 
     if (collectorId) {
       breakdownQuery = breakdownQuery.eq('collector_id', collectorId);
       closuresQuery = closuresQuery.eq('collector_id', collectorId);
       expensesQuery = expensesQuery.eq('collector_id', collectorId);
-      allowanceRequestsQuery = allowanceRequestsQuery.eq('collector_id', collectorId);
     }
 
-    const [breakdownResult, closuresResult, expensesResult, allowanceRequestsResult] =
-      await Promise.all([breakdownQuery, closuresQuery, expensesQuery, allowanceRequestsQuery]);
+    const [breakdownResult, closuresResult, expensesResult] = await Promise.all([
+      breakdownQuery,
+      closuresQuery,
+      expensesQuery,
+    ]);
 
     if (breakdownResult.error) {
       throw this.toAppError(breakdownResult.error, 'No se pudo cargar el resumen de caja.');
@@ -275,12 +239,6 @@ export class SupabaseCashClosureRepository implements CashClosureRepository {
     if (expensesResult.error) {
       throw this.toAppError(expensesResult.error, 'No se pudo cargar los gastos operativos.');
     }
-    if (allowanceRequestsResult.error) {
-      throw this.toAppError(
-        allowanceRequestsResult.error,
-        'No se pudo cargar las solicitudes de viático.',
-      );
-    }
 
     const closureByCollector = new Map(
       (closuresResult.data ?? []).map((row) => [row.collector_id, this.toClosure(row)]),
@@ -290,12 +248,6 @@ export class SupabaseCashClosureRepository implements CashClosureRepository {
       const list = expensesByCollector.get(row.collector_id) ?? [];
       list.push(this.toExpense(row));
       expensesByCollector.set(row.collector_id, list);
-    }
-    const allowanceRequestsByCollector = new Map<string, CashAllowanceRequest[]>();
-    for (const row of allowanceRequestsResult.data ?? []) {
-      const list = allowanceRequestsByCollector.get(row.collector_id) ?? [];
-      list.push(this.toAllowanceRequest(row));
-      allowanceRequestsByCollector.set(row.collector_id, list);
     }
 
     const breakdownByCollector = new Map<string, CashDayBreakdown>();
@@ -308,7 +260,6 @@ export class SupabaseCashClosureRepository implements CashClosureRepository {
       ...breakdownByCollector.keys(),
       ...closureByCollector.keys(),
       ...expensesByCollector.keys(),
-      ...allowanceRequestsByCollector.keys(),
     ]);
 
     return [...collectorIds].map((currentCollectorId) => ({
@@ -319,7 +270,6 @@ export class SupabaseCashClosureRepository implements CashClosureRepository {
         breakdownByCollector.get(currentCollectorId) ??
         emptyCashDayBreakdown(currentCollectorId, businessDate),
       closure: closureByCollector.get(currentCollectorId) ?? null,
-      allowanceRequests: allowanceRequestsByCollector.get(currentCollectorId) ?? [],
       expenses: expensesByCollector.get(currentCollectorId) ?? [],
     }));
   }
@@ -335,7 +285,6 @@ export class SupabaseCashClosureRepository implements CashClosureRepository {
       businessDate,
       breakdown: emptyCashDayBreakdown(collectorId, businessDate),
       closure: null,
-      allowanceRequests: [],
       expenses: [],
     };
   }
@@ -384,23 +333,6 @@ export class SupabaseCashClosureRepository implements CashClosureRepository {
       category: row.category,
       amount: Number(row.amount),
       description: row.description,
-      status: row.status,
-      cashMovementId: row.cash_movement_id,
-      requestedBy: row.requested_by,
-      reviewedBy: row.reviewed_by,
-      reviewedAt: row.reviewed_at,
-      rejectionReason: row.rejection_reason,
-      createdAt: row.created_at,
-    };
-  }
-
-  private toAllowanceRequest(row: AllowanceRequestRow): CashAllowanceRequest {
-    return {
-      id: row.id,
-      collectorId: row.collector_id,
-      businessDate: row.business_date,
-      amount: Number(row.amount),
-      notes: row.notes,
       status: row.status,
       cashMovementId: row.cash_movement_id,
       requestedBy: row.requested_by,
@@ -461,90 +393,6 @@ export class SupabaseCashClosureRepository implements CashClosureRepository {
     return this.toAppError(error, 'No se pudo registrar la apertura.');
   }
 
-  private allowanceRequestError(error: unknown): AppError {
-    const message = this.errorMessage(error);
-
-    const operationalError = this.operationalProfileError(message, error);
-    if (operationalError) return operationalError;
-
-    if (message.includes('Only collectors may request an allowance')) {
-      return new AppError('AUTH_UNAUTHORIZED', 'Solo un cobrador puede solicitar viáticos.', error);
-    }
-    if (message.includes('Allowance amount must be greater than zero')) {
-      return new AppError('VALIDATION', 'El monto del viático debe ser mayor que cero.', error);
-    }
-    if (message.includes('Allowance amount may contain at most two decimals')) {
-      return new AppError(
-        'VALIDATION',
-        'El monto del viático admite como máximo dos decimales.',
-        error,
-      );
-    }
-    if (message.includes('Allowances may only be requested for the current business date')) {
-      return new AppError('VALIDATION', 'Solo podés solicitar viáticos para el día actual.', error);
-    }
-    if (message.includes('A pending allowance request already exists')) {
-      return new AppError(
-        'VALIDATION',
-        'Ya tenés una solicitud de viático pendiente para hoy.',
-        error,
-      );
-    }
-    if (message.includes('Operation id was already used for a different allowance request')) {
-      return new AppError(
-        'VALIDATION',
-        'Este intento ya registró otra solicitud de viático. Cerrá el formulario y volvé a abrirlo.',
-        error,
-      );
-    }
-    if (message.includes('Cannot request an allowance once the cash closure has been validated')) {
-      return new AppError(
-        'VALIDATION',
-        'No se puede solicitar un viático: el cierre de hoy ya fue validado.',
-        error,
-      );
-    }
-
-    return this.toAppError(error, 'No se pudo solicitar el viático.');
-  }
-
-  private allowanceReviewError(error: unknown): AppError {
-    const message = this.errorMessage(error);
-
-    const operationalError = this.operationalProfileError(message, error);
-    if (operationalError) return operationalError;
-
-    if (message.includes('Only administrators or supervisors may review allowance requests')) {
-      return new AppError(
-        'AUTH_UNAUTHORIZED',
-        'Solo un administrador o supervisor puede revisar viáticos.',
-        error,
-      );
-    }
-    if (message.includes('A rejection reason is required')) {
-      return new AppError('VALIDATION', 'Ingresá el motivo del rechazo.', error);
-    }
-    if (message.includes('Only pending allowance requests may be reviewed')) {
-      return new AppError('VALIDATION', 'Esta solicitud de viático ya fue revisada.', error);
-    }
-    if (message.includes('Allowance request not found')) {
-      return new AppError('VALIDATION', 'No se encontró la solicitud de viático.', error);
-    }
-    if (
-      message.includes(
-        'Cannot review an allowance request once the cash closure has been validated',
-      )
-    ) {
-      return new AppError(
-        'VALIDATION',
-        'No se puede revisar el viático: el cierre de ese día ya fue validado.',
-        error,
-      );
-    }
-
-    return this.toAppError(error, 'No se pudo revisar la solicitud de viático.');
-  }
-
   private expenseError(error: unknown): AppError {
     const message = this.errorMessage(error);
 
@@ -581,6 +429,66 @@ export class SupabaseCashClosureRepository implements CashClosureRepository {
       return new AppError(
         'VALIDATION',
         'No se puede registrar un gasto: el cierre de ese día ya fue validado.',
+        error,
+      );
+    }
+
+    return this.toAppError(error, 'No se pudo registrar el gasto.');
+  }
+
+  private registerExpenseError(error: unknown): AppError {
+    const message = this.errorMessage(error);
+
+    const operationalError = this.operationalProfileError(message, error);
+    if (operationalError) return operationalError;
+
+    if (message.includes('Required access permission is missing')) {
+      return new AppError(
+        'AUTH_UNAUTHORIZED',
+        'Tu rol no tiene permiso para registrar gastos operativos.',
+        error,
+      );
+    }
+    if (message.includes('Only administrators or supervisors may register expenses')) {
+      return new AppError(
+        'AUTH_UNAUTHORIZED',
+        'Solo un administrador o supervisor puede registrar gastos.',
+        error,
+      );
+    }
+    if (message.includes('Expense must be registered for an active collector')) {
+      return new AppError('VALIDATION', 'Selecciona un cobrador activo válido.', error);
+    }
+    if (message.includes('Expense category is required')) {
+      return new AppError('VALIDATION', 'Selecciona la categoría del gasto.', error);
+    }
+    if (message.includes('Expense amount must be greater than zero')) {
+      return new AppError('VALIDATION', 'El monto del gasto debe ser mayor que cero.', error);
+    }
+    if (message.includes('Expense amount may contain at most two decimals')) {
+      return new AppError(
+        'VALIDATION',
+        'El monto del gasto admite como máximo dos decimales.',
+        error,
+      );
+    }
+    if (message.includes('Future expenses are not allowed')) {
+      return new AppError('VALIDATION', 'No se puede registrar un gasto con fecha futura.', error);
+    }
+    if (message.includes('Operation id was already used for a different expense')) {
+      return new AppError(
+        'VALIDATION',
+        'Este intento ya registró otro gasto. Cierra el formulario y vuelve a abrirlo.',
+        error,
+      );
+    }
+    if (
+      message.includes('Cannot register an expense once the cash closure has been validated') ||
+      message.includes('Cannot register cash movements once the cash closure has been validated')
+    ) {
+      return new AppError(
+        'VALIDATION',
+        'No se puede registrar el gasto: el cierre de ese día ya fue validado.',
         error,
       );
     }

@@ -82,7 +82,7 @@ Debe incluir:
 - Cobranza recibida.
 - Intereses generados.
 - Préstamos desembolsados.
-- Gastos operativos y viáticos.
+- Gastos operativos (los viáticos se registran como gastos desde el 27 de diciembre de 2026).
 - Utilidad neta.
 - Evolución temporal mediante gráficos.
 - Resumen tabular equivalente a los gráficos.
