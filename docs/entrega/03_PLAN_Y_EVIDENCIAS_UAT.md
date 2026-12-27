@@ -78,7 +78,7 @@ UAT no reemplaza las pruebas técnicas. Tampoco debe convertirse en una sesión 
 - rechazo de operaciones inválidas, renovación y restricción por atraso;
 - solicitudes de corrección y notificaciones;
 - Control diario y exportación CSV, Excel y PDF;
-- solicitudes de viático y gasto;
+- gastos operativos solicitados por el cobrador o registrados por el administrador;
 - envío, validación y protección posterior del cierre de caja.
 
 ### 3.2 Fuera de alcance
@@ -236,7 +236,7 @@ Los identificadores siguientes son etiquetas, no credenciales. El equipo técnic
 | DAT-CLI-SIN-PRESTAMO | Cliente activo sin préstamo vigente |
 | DAT-CIERRE | Día con apertura, cobranza, desembolso y cierre aún no validado |
 
-Los montos se consignan en la hoja de ejecución antes de iniciar: capital S/ ______, cuota S/ ______, pago parcial S/ ______, adelanto S/ ______, viático S/ ______ y gasto S/ ______.
+Los montos se consignan en la hoja de ejecución antes de iniciar: capital S/ ______, cuota S/ ______, pago parcial S/ ______, adelanto S/ ______, gasto solicitado S/ ______ y gasto registrado S/ ______.
 
 ---
 
@@ -288,7 +288,7 @@ Los códigos de requisito son referencias internas de este plan y no sustituyen 
 | RF-REN-01 | Renovación y restricción automática | UAT-REN-01 |
 | RF-COR-01 | Correcciones trazables y notificaciones | UAT-COR-01, UAT-COR-02 |
 | RF-REP-01 | Control diario histórico y exportaciones | UAT-REP-01 |
-| RF-CAJ-01 | Viáticos, gastos y cierre de caja | UAT-CAJ-01, UAT-CAJ-02, UAT-CAJ-03 |
+| RF-CAJ-01 | Gastos operativos y cierre de caja | UAT-CAJ-01, UAT-CAJ-02, UAT-CAJ-03 |
 
 ---
 
@@ -735,27 +735,27 @@ Los códigos de requisito son referencias internas de este plan y no sustituyen 
 
 ## 16. Casos UAT de caja
 
-### UAT-CAJ-01 — Solicitudes de viático y gasto
+### UAT-CAJ-01 — Gastos operativos (viáticos incluidos)
 
 **Prioridad:** Alta.  
 **Roles:** Cobrador y administrador/supervisor.  
 **Precondiciones:** Jornada sin cierre enviado.  
-**Datos:** viático S/ ______ y gasto S/ ______ con justificaciones ficticias.
+**Datos:** dos gastos solicitados S/ ______ y S/ ______, y un gasto registrado S/ ______, con descripciones ficticias.
 
-1. Como cobrador, solicitar un viático.
-2. Intentar crear otro mientras el primero está pendiente.
-3. Solicitar un gasto con categoría y descripción.
-4. Como administrador/supervisor, aprobar una solicitud y rechazar otra con motivo.
-5. Volver al cobrador y revisar estados y motivo.
-6. Confirmar que solo los importes aprobados afectan el esperado según su naturaleza.
+1. Como cobrador, solicitar dos gastos con categoría y descripción (uno de ellos, un viático de movilidad).
+2. Como administrador/supervisor, aprobar uno y rechazar el otro con motivo.
+3. Como administrador/supervisor, seleccionar **Registrar gasto** para el mismo cobrador y fecha.
+4. Volver al cobrador y revisar estados, motivo y el gasto registrado, que aparece aprobado.
+5. Confirmar que el efectivo esperado baja exactamente la suma de los gastos aprobados y registrados, y que el rechazado no lo cambia.
+6. Intentar registrar un gasto con fecha futura.
 
-**Resultado esperado:** no hay solicitudes pendientes duplicadas; aprobación/rechazo es visible y el cálculo de caja se actualiza correctamente.
+**Resultado esperado:** los gastos aprobados o registrados se descuentan del efectivo esperado; ningún gasto lo aumenta; el rechazo y su motivo son visibles; no se acepta una fecha futura.
 
 **Resultado obtenido:** ________________________________________________________________  
 **Estado:** ☐ No ejecutado ☐ Aprobado ☐ Aprobado con observación ☐ Fallido ☐ Bloqueado  
 **Incidencia relacionada:** __________________
 
-> **EVIDENCIA UAT-CAJ-01 — Viático y gasto.** Reemplazar por estados antes/después de revisión y cálculo actualizado, y eliminar este marcador antes de entregar. Ruta sugerida: `docs/entrega/assets/uat/UAT-CAJ-01/`.
+> **EVIDENCIA UAT-CAJ-01 — Gastos operativos.** Reemplazar por estados antes/después de revisión y cálculo actualizado, y eliminar este marcador antes de entregar. Ruta sugerida: `docs/entrega/assets/uat/UAT-CAJ-01/`.
 
 ### UAT-CAJ-02 — Envío y validación del cierre
 
@@ -785,7 +785,7 @@ Los códigos de requisito son referencias internas de este plan y no sustituyen 
 **Prioridad:** Crítica.  
 **Roles:** Administrador/supervisor y cobrador.  
 **Precondiciones:** Cierre validado en UAT-CAJ-02.  
-**Datos:** intento de pago, gasto, viático u otro movimiento para el día validado.
+**Datos:** intento de pago, gasto u otro movimiento para el día validado.
 
 1. Intentar registrar un movimiento que afecte el día validado, incluido un préstamo con esa fecha o el cambio de la fecha de un préstamo hacia ese día.
 2. Intentar reenviar o modificar el cierre.
@@ -890,7 +890,7 @@ Ejemplos de formato, no archivos existentes:
 | Préstamos y pagos | ☐ Sí ☐ No | ______________________________ |
 | Correcciones y notificaciones | ☐ Sí ☐ No | ______________________________ |
 | Control diario y exportaciones | ☐ Sí ☐ No | ______________________________ |
-| Caja, viáticos y gastos | ☐ Sí ☐ No | ______________________________ |
+| Caja y gastos operativos | ☐ Sí ☐ No | ______________________________ |
 
 ### 20.2 Observaciones finales
 

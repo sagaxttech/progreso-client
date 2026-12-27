@@ -4,8 +4,6 @@ export type CashExpenseCategory = 'fuel' | 'tolls' | 'fares' | 'parking' | 'meal
 
 export type CashExpenseStatus = 'pending' | 'approved' | 'rejected';
 
-export type CashAllowanceRequestStatus = 'pending' | 'approved' | 'rejected';
-
 /**
  * Per collector, per business-date aggregate of `cash_movements`, mirroring
  * `public.collector_cash_day_breakdown`. All amounts are always >= 0; signs
@@ -15,6 +13,9 @@ export type CashAllowanceRequestStatus = 'pending' | 'approved' | 'rejected';
  * A reversal belongs to the cash day of the movement it reverses unless that day was already
  * validated; then it is booked on the day of the void. The `sameDay*` amounts are the reversals
  * of movements of this same day, so `total - sameDay` is the adjustment of validated days.
+ *
+ * `allowanceAmount` only holds allowance inflows booked on a validated day before
+ * 20261227011500: since then an allowance (viático) is an operating expense, so it is normally 0.
  */
 export interface CashDayBreakdown {
   collectorId: string;
@@ -66,21 +67,6 @@ export interface CashExpense {
   createdAt: string;
 }
 
-export interface CashAllowanceRequest {
-  id: string;
-  collectorId: string;
-  businessDate: string;
-  amount: number;
-  notes: string | null;
-  status: CashAllowanceRequestStatus;
-  cashMovementId: string | null;
-  requestedBy: string;
-  reviewedBy: string | null;
-  reviewedAt: string | null;
-  rejectionReason: string | null;
-  createdAt: string;
-}
-
 /** Full picture of one collector's day: used by both the admin overview and the collector's own screen. */
 export interface CollectorCashDay {
   collectorId: string;
@@ -89,7 +75,6 @@ export interface CollectorCashDay {
   businessDate: string;
   breakdown: CashDayBreakdown;
   closure: CashClosure | null;
-  allowanceRequests: CashAllowanceRequest[];
   expenses: CashExpense[];
 }
 
@@ -105,22 +90,19 @@ export interface RegisterCashOpeningInput {
   notes: string;
 }
 
-export interface RequestCashAllowanceInput {
-  businessDate: string;
-  amount: number;
-  notes: string;
-  operationId?: string;
-}
-
-export interface ReviewCashAllowanceRequestInput {
-  requestId: string;
-  approve: boolean;
-  reason: string;
-}
-
 export interface RequestCashExpenseInput {
   /** Omit when the authenticated collector requests their own expense. */
   collectorId?: string;
+  businessDate: string;
+  category: CashExpenseCategory;
+  amount: number;
+  description: string;
+  operationId?: string;
+}
+
+/** Back office registers an expense that is approved at once (viáticos included). */
+export interface RegisterCashExpenseInput {
+  collectorId: string;
   businessDate: string;
   category: CashExpenseCategory;
   amount: number;

@@ -20,7 +20,7 @@ const COLORS = ['#2563eb', '#d97706', '#059669', '#7c3aed', '#dc2626', '#0891b2'
       Gastos por categoría
     </h3>
     <p class="mb-2 mt-1 text-xs text-surface-500 dark:text-surface-400">
-      Solo gastos aprobados; el viático entregado no es gasto.
+      Solo gastos aprobados; los viáticos se registran como gastos.
     </p>
     <div
       class="relative h-[260px] w-full sm:h-[300px]"

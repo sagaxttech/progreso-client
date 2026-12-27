@@ -78,6 +78,7 @@ const SYSTEM_REASONS = [
   'Name capitalization normalized',
   'Void reversal moved to the original cash day',
   'Loan disbursement moved to the loan start date',
+  'Allowance converted to operating expense',
 ];
 
 describe('audit labels', () => {

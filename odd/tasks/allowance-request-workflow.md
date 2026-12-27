@@ -1,5 +1,12 @@
 # Allowance request workflow
 
+> **Superseded on 2026-12-26.** The client confirmed that a viático is paid out of the cash the
+> collector already holds, so it is an operating expense (outflow), not cash entrusted to him
+> (inflow). Migration `20261227011500_operating_expenses_replace_allowances.sql` converted the
+> existing allowances into `cash_expenses`, retired `request_cash_allowance` and
+> `review_cash_allowance_request`, and added `register_cash_expense` for back office. See
+> "Viáticos are operating expenses" in `AGENTS.md`. The record below is kept as history.
+
 ## Objective
 
 Replace direct administrator/supervisor viaticum registration with a collector-originated request

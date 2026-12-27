@@ -263,6 +263,7 @@ const SYSTEM_REASON_LABELS: Labels = {
   'Void reversal moved to the original cash day': 'Anulación trasladada al día original de caja',
   'Loan disbursement moved to the loan start date':
     'Desembolso trasladado a la caja de la fecha del préstamo',
+  'Allowance converted to operating expense': 'Viático convertido en gasto operativo',
 };
 
 /** System reasons that wrap the reason a user wrote: only the prefix is translated. */

@@ -280,6 +280,7 @@ const cashDay = {
   collector_id: collector.id,
   business_date: today,
   opening_amount: 200,
+  // Legacy allowance inflow (before 20261227011500): keeps the longest breakdown label on screen.
   allowance_amount: 30,
   cash_collected_amount: 11617,
   yape_collected_amount: 10388.5,
@@ -329,14 +330,6 @@ const expenses = [
   },
 ];
 
-const allowances = [
-  {
-    ...reviewedRequest('allowance-1', 'approved', null),
-    amount: 30,
-    notes: 'Pasajes para llegar a la zona del caserío El Milagro',
-  },
-];
-
 function json(route: Route, body: unknown) {
   return route.fulfill({
     status: 200,
@@ -375,7 +368,6 @@ export async function stubCollectorData(page: Page): Promise<void> {
     }
     if (path.endsWith('/collector_cash_day_breakdown')) return json(route, [cashDay]);
     if (path.endsWith('/cash_expenses')) return json(route, expenses);
-    if (path.endsWith('/cash_allowance_requests')) return json(route, allowances);
 
     return route.fallback();
   });
