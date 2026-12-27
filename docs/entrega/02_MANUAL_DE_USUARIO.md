@@ -55,7 +55,7 @@ Se documentan las funciones operativas disponibles en la aplicación actual:
 - analíticas por período y por cobrador;
 - estado de cuenta del préstamo en PDF, imagen o texto, para descargar, compartir o enviar por WhatsApp al cliente;
 - auditoría de lo que se registra o cambia: quién, cuándo y por qué;
-- solicitudes de viático y gastos, envío y validación del cierre de caja;
+- gastos operativos (viáticos incluidos), envío y validación del cierre de caja;
 - cierre de sesión y prácticas de seguridad.
 
 No se enseñan como disponibles la importación masiva desde Excel, las fotografías del cliente o DNI, la consulta automática de identidad ni la configuración de roles, permisos y horario de los cobradores (ver sección 12).
@@ -455,8 +455,8 @@ Un préstamo anulado tampoco se borra:
 1. Abra **Cierre de caja** y seleccione la fecha.
 2. Seleccione un cobrador.
 3. Si corresponde, registre la apertura del día.
-4. Revise cobranza, desembolsos, viáticos y gastos. Los desembolsos son los préstamos con fecha de ese día, aunque se hayan registrado después. Los montos ya descuentan los pagos y préstamos anulados de ese día (nota **Anulados**). Si aparece **Ajuste de días validados**, corresponde a anulaciones de días cuyo cierre ya estaba validado.
-5. Apruebe o rechace solicitudes pendientes de viático o gasto. Para rechazar, registre el motivo.
+4. Revise cobranza, desembolsos y gastos operativos. Los desembolsos son los préstamos con fecha de ese día, aunque se hayan registrado después. Los montos ya descuentan los pagos y préstamos anulados de ese día (nota **Anulados**). Si aparece **Ajuste de días validados**, corresponde a anulaciones de días cuyo cierre ya estaba validado.
+5. Apruebe o rechace los gastos pendientes que solicitó el cobrador. Para rechazar, registre el motivo. Si el cobrador gastó en la ruta y no lo solicitó (por ejemplo, un viático pagado con el efectivo de la apertura), seleccione **Registrar gasto**, elija la categoría e indique monto y descripción: el gasto queda aprobado y se descuenta del efectivo esperado de ese cobrador en la fecha seleccionada. No se puede registrar en un día ya validado ni en una fecha futura.
 6. Cuando el cobrador haya enviado su cierre, compare esperado, entregado y diferencia.
 7. Seleccione **Validar cierre**, agregue la observación necesaria y confirme.
 
@@ -481,7 +481,7 @@ Un préstamo anulado tampoco se borra:
 7. En **Rendimiento por cobrador** compare pagos, clientes atendidos, cobranza, intereses, desembolsos, gastos y utilidad de todos los cobradores. Use **Ver solo** para filtrar a uno y **Ver todos** para quitar el filtro.
 8. Si hubo gastos aprobados, revise **Gastos por categoría**.
 
-**Cómo leer las cifras:** todas son movimientos dentro del período elegido. La utilidad neta es el interés cobrado menos los gastos aprobados. Los viáticos entregados no se cuentan como gasto. Los saldos pendientes y la morosidad actual no están en esta pantalla: se consultan en el **Dashboard**.
+**Cómo leer las cifras:** todas son movimientos dentro del período elegido. La utilidad neta es el interés cobrado menos los gastos aprobados. Los viáticos se registran como gastos operativos, así que se incluyen. Los saldos pendientes y la morosidad actual no están en esta pantalla: se consultan en el **Dashboard**.
 
 **Cómo leer Por cobrar y Pendiente:**
 
@@ -517,7 +517,7 @@ Desde el detalle de un préstamo, el botón **Ver historial** abre la auditoría
 - La auditoría solo se consulta: no permite modificar ni borrar eventos.
 - Cuando el usuario figura como **Sistema**, el cambio lo hizo un proceso automático, no una persona.
 - Las cuotas o asignaciones de pago que cambian en una misma operación aparecen como un solo evento; el detalle indica cuántos **Registros afectados** tuvo.
-- De los gastos y viáticos se conocen la solicitud y su última revisión (aprobación o rechazo).
+- De los gastos se conocen la solicitud y su última revisión (aprobación o rechazo). Un gasto registrado directamente por el administrador figura como creado por él. Los viáticos anteriores al cambio del 27 de diciembre de 2026 aparecen convertidos en gastos con el motivo **Viático convertido en gasto operativo**.
 
 **Resultado esperado:** se identifica quién hizo cada registro o cambio, cuándo y con qué motivo, sin modificar ningún dato.
 
@@ -564,7 +564,7 @@ El supervisor comparte las pantallas operativas de administración, pero **no cr
 
 1. Revise la campana y la pantalla **Solicitudes**; aplique el procedimiento **ADM-06**. Las solicitudes de anulación de un préstamo solo puede aprobarlas el administrador.
 2. Consulte **Control diario** y exporte únicamente la información necesaria, siguiendo **ADM-07**.
-3. Revise viáticos, gastos y cierres en **Cierre de caja**, siguiendo **ADM-08**.
+3. Revise gastos y cierres en **Cierre de caja**, siguiendo **ADM-08**.
 4. Registre motivos concretos; no use textos genéricos que impidan una revisión posterior.
 
 **Resultado esperado:** solicitudes y cierres quedan resueltos de forma trazable y los reportes se descargan con los filtros seleccionados.
@@ -676,19 +676,18 @@ El supervisor comparte las pantallas operativas de administración, pero **no cr
 
 **Resultado esperado:** el nuevo préstamo y su cronograma quedan registrados. Un cliente con más de cinco días de atraso no puede renovar ni recibir un nuevo préstamo hasta ponerse al día.
 
-### COB-07 — Solicitar viático o gasto y enviar el cierre
+### COB-07 — Solicitar un gasto y enviar el cierre
 
 **Rol:** Cobrador.  
 **Objetivo:** Informar movimientos del día y declarar el efectivo entregado.  
 **Prerrequisitos:** Jornada abierta y cierre todavía no enviado.
 
 1. Abra **Cierre de caja** y revise el efectivo esperado y el detalle del día. Lo cobrado ya descuenta los pagos anulados de ese día, y los préstamos son los que tienen fecha de ese día.
-2. Para un viático, seleccione **Solicitar viático**, indique monto y justificación, y envíe. Solo puede existir una solicitud pendiente a la vez.
-3. Para un gasto operativo, seleccione **Solicitar gasto**, elija la categoría, indique monto y descripción, y envíe.
-4. Consulte si las solicitudes están pendientes, aprobadas o rechazadas. Lea el motivo si fueron rechazadas.
-5. Al terminar la ruta, seleccione **Enviar mi cierre**.
-6. Declare el importe entregado y registre una observación cuando exista diferencia.
-7. Confirme y espere la validación del administrador o supervisor.
+2. Para un gasto de la ruta, incluido un viático (movilidad, alimentación, combustible, una reparación), seleccione **Solicitar gasto**, elija la categoría, indique monto y descripción, y envíe. El viático sale del efectivo que usted ya tiene (apertura y cobranza); por eso, cuando se aprueba, se descuenta del efectivo esperado.
+3. Consulte si los gastos están pendientes, aprobados o rechazados. Lea el motivo si fueron rechazados. Un gasto que registró el administrador aparece ya aprobado.
+4. Al terminar la ruta, seleccione **Enviar mi cierre**.
+5. Declare el importe entregado y registre una observación cuando exista diferencia.
+6. Confirme y espere la validación del administrador o supervisor.
 
 **Resultado esperado:** el cierre queda enviado con el importe entregado y la diferencia calculada. Después de enviarlo, no se deben registrar nuevas solicitudes para ese día.
 
@@ -807,8 +806,8 @@ Indique fecha y hora, rol, módulo, acción realizada, mensaje exacto y una capt
 | Corrección | Cambio trazable que conserva el registro original y su motivo |
 | Cierre de caja | Comparación diaria entre efectivo esperado y entregado |
 | Desembolso | Efectivo entregado al cliente al crear o renovar un préstamo; cuenta en la caja de la fecha del préstamo |
-| Viático | Efectivo autorizado para apoyar la operación del cobrador |
-| Gasto operativo | Salida declarada por el cobrador y sujeta a aprobación |
+| Viático | Gasto de la ruta (movilidad, alimentación) que el cobrador paga con el efectivo que ya tiene; se registra como gasto operativo |
+| Gasto operativo | Salida de efectivo del cobrador: la solicita él y se aprueba, o la registra el administrador ya aprobada; se descuenta del efectivo esperado |
 | Fecha de corte | Día hasta el cual se calcula un reporte |
 | Estado de cuenta | Resumen del cronograma, pagos, pagado y saldo de un préstamo, en PDF, imagen o texto, para entregar al cliente |
 | Rol de acceso | Conjunto de permisos asignado a un administrador o supervisor |
@@ -844,7 +843,7 @@ Indique fecha y hora, rol, módulo, acción realizada, mensaje exacto y una capt
 - [ ] Consulta Analíticas por período y por cobrador.
 - [ ] Explica la diferencia entre Por cobrar, Pendiente del período y Cobranza recibida.
 - [ ] Busca en Auditoría quién registró o anuló un pago de un cliente y revisa sus valores antes y después.
-- [ ] Revisa viáticos, gastos y valida un cierre.
+- [ ] Revisa y registra gastos operativos, y valida un cierre.
 
 ### Supervisor
 
@@ -859,7 +858,7 @@ Indique fecha y hora, rol, módulo, acción realizada, mensaje exacto y una capt
 - [ ] Registra un cliente con su primer préstamo y sabe que un préstamo de otro día lo registra el administrador.
 - [ ] Registra un pago y verifica el nuevo saldo.
 - [ ] Envía una solicitud de corrección y consulta la respuesta.
-- [ ] Solicita viático o gasto y envía su cierre.
+- [ ] Solicita un gasto y envía su cierre.
 
 ---
 

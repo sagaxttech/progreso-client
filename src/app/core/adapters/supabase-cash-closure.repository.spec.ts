@@ -51,7 +51,7 @@ describe('SupabaseCashClosureRepository', () => {
     ]);
   });
 
-  it('maps a full breakdown, closure, allowance requests, and expenses for a collector day', async () => {
+  it('maps a full breakdown, closure, and expenses for a collector day', async () => {
     from
       .mockReturnValueOnce(
         chain({
@@ -118,28 +118,6 @@ describe('SupabaseCashClosureRepository', () => {
           ],
           error: null,
         }),
-      )
-      .mockReturnValueOnce(
-        chain({
-          data: [
-            {
-              id: 'allowance-request-1',
-              collector_id: 'collector-1',
-              business_date: '2026-10-25',
-              amount: 100,
-              notes: 'Movilidad',
-              status: 'approved',
-              cash_movement_id: 'allowance-movement-1',
-              requested_by: 'collector-1',
-              reviewed_by: 'admin-1',
-              reviewed_at: '2026-10-25T17:00:00Z',
-              rejection_reason: null,
-              created_at: '2026-10-25T16:00:00Z',
-              updated_at: '2026-10-25T17:00:00Z',
-            },
-          ],
-          error: null,
-        }),
       );
 
     getUser.mockResolvedValue({ data: { user: { id: 'collector-1' } }, error: null });
@@ -171,14 +149,10 @@ describe('SupabaseCashClosureRepository', () => {
     expect(day.expenses).toEqual([
       expect.objectContaining({ id: 'expense-1', category: 'fuel', status: 'approved' }),
     ]);
-    expect(day.allowanceRequests).toEqual([
-      expect.objectContaining({ id: 'allowance-request-1', status: 'approved', amount: 100 }),
-    ]);
   });
 
   it('returns an empty day when the collector has no movements yet', async () => {
     from
-      .mockReturnValueOnce(chain({ data: [], error: null }))
       .mockReturnValueOnce(chain({ data: [], error: null }))
       .mockReturnValueOnce(chain({ data: [], error: null }))
       .mockReturnValueOnce(chain({ data: [], error: null }));
@@ -188,45 +162,7 @@ describe('SupabaseCashClosureRepository', () => {
 
     expect(day.breakdown.openingAmount).toBe(0);
     expect(day.closure).toBeNull();
-    expect(day.allowanceRequests).toEqual([]);
     expect(day.expenses).toEqual([]);
-  });
-
-  it('preserves a pending allowance request when the collector has no cash movements yet', async () => {
-    from
-      .mockReturnValueOnce(chain({ data: [], error: null }))
-      .mockReturnValueOnce(chain({ data: [], error: null }))
-      .mockReturnValueOnce(chain({ data: [], error: null }))
-      .mockReturnValueOnce(
-        chain({
-          data: [
-            {
-              id: 'allowance-request-1',
-              collector_id: 'collector-2',
-              business_date: '2026-10-25',
-              amount: 35,
-              notes: 'Movilidad',
-              status: 'pending',
-              cash_movement_id: null,
-              requested_by: 'collector-2',
-              reviewed_by: null,
-              reviewed_at: null,
-              rejection_reason: null,
-              created_at: '2026-10-25T08:00:00Z',
-              updated_at: '2026-10-25T08:00:00Z',
-            },
-          ],
-          error: null,
-        }),
-      );
-    getUser.mockResolvedValue({ data: { user: { id: 'collector-2' } }, error: null });
-
-    const day = await repository.getOwnDay('2026-10-25');
-
-    expect(day.breakdown.openingAmount).toBe(0);
-    expect(day.allowanceRequests).toEqual([
-      expect.objectContaining({ id: 'allowance-request-1', status: 'pending', amount: 35 }),
-    ]);
   });
 
   it('fills in a zero-valued day for every active collector in listDay', async () => {
@@ -260,7 +196,6 @@ describe('SupabaseCashClosureRepository', () => {
           error: null,
         }),
       )
-      .mockReturnValueOnce(chain({ data: [], error: null }))
       .mockReturnValueOnce(chain({ data: [], error: null }))
       .mockReturnValueOnce(chain({ data: [], error: null }));
 
@@ -345,56 +280,101 @@ describe('SupabaseCashClosureRepository', () => {
     });
   });
 
-  it('requests an allowance via RPC and maps the pending result', async () => {
-    rpc.mockResolvedValue({
-      data: [
-        {
-          request_id: 'allowance-request-1',
-          collector_id: 'collector-1',
-          business_date: '2026-10-25',
-          amount: 35,
-          status: 'pending',
-          created_at: '2026-10-25T08:00:00Z',
-        },
-      ],
-      error: null,
-    });
-
-    await expect(
-      repository.requestAllowance({
-        businessDate: '2026-10-25',
-        amount: 35,
-        notes: 'Movilidad para la ruta',
-      }),
-    ).resolves.toMatchObject({
-      id: 'allowance-request-1',
-      collectorId: 'collector-1',
-      status: 'pending',
-      amount: 35,
-    });
-
-    expect(rpc).toHaveBeenCalledWith('request_cash_allowance', {
-      p_business_date: '2026-10-25',
-      p_amount: 35,
-      p_notes: 'Movilidad para la ruta',
-    });
-  });
-
-  it('reviews an allowance request through the reviewer RPC', async () => {
+  it('registers an approved expense for a collector via RPC', async () => {
     rpc.mockResolvedValue({ data: [{}], error: null });
 
-    await repository.reviewAllowanceRequest({
-      requestId: 'allowance-request-1',
-      approve: false,
-      reason: 'Monto incorrecto',
+    await repository.registerExpense({
+      collectorId: 'collector-1',
+      businessDate: '2026-12-26',
+      category: 'other',
+      amount: 40,
+      description: '  Viático del día  ',
+      operationId: 'op-register-1',
     });
 
-    expect(rpc).toHaveBeenCalledWith('review_cash_allowance_request', {
-      p_request_id: 'allowance-request-1',
-      p_approve: false,
-      p_reason: 'Monto incorrecto',
+    expect(rpc).toHaveBeenCalledWith('register_cash_expense', {
+      p_collector_id: 'collector-1',
+      p_business_date: '2026-12-26',
+      p_category: 'other',
+      p_amount: 40,
+      p_description: 'Viático del día',
+      p_operation_id: 'op-register-1',
     });
   });
+
+  it('omits a blank description and a missing operation id when registering an expense', async () => {
+    rpc.mockResolvedValue({ data: [{}], error: null });
+
+    await repository.registerExpense({
+      collectorId: 'collector-1',
+      businessDate: '2026-12-26',
+      category: 'fuel',
+      amount: 20,
+      description: '   ',
+    });
+
+    expect(rpc).toHaveBeenCalledWith('register_cash_expense', {
+      p_collector_id: 'collector-1',
+      p_business_date: '2026-12-26',
+      p_category: 'fuel',
+      p_amount: 20,
+      p_description: undefined,
+    });
+  });
+
+  it.each([
+    [
+      '42501',
+      'Required access permission is missing',
+      'AUTH_UNAUTHORIZED',
+      'Tu rol no tiene permiso para registrar gastos operativos.',
+    ],
+    [
+      '42501',
+      'Only administrators or supervisors may register expenses',
+      'AUTH_UNAUTHORIZED',
+      'Solo un administrador o supervisor puede registrar gastos.',
+    ],
+    [
+      '22023',
+      'Expense must be registered for an active collector',
+      'VALIDATION',
+      'Selecciona un cobrador activo válido.',
+    ],
+    [
+      '22023',
+      'Future expenses are not allowed',
+      'VALIDATION',
+      'No se puede registrar un gasto con fecha futura.',
+    ],
+    [
+      '22023',
+      'Operation id was already used for a different expense',
+      'VALIDATION',
+      'Este intento ya registró otro gasto. Cierra el formulario y vuelve a abrirlo.',
+    ],
+    [
+      'P0001',
+      'Cannot register an expense once the cash closure has been validated',
+      'VALIDATION',
+      'No se puede registrar el gasto: el cierre de ese día ya fue validado.',
+    ],
+  ])(
+    'translates the register-expense error %s %s',
+    async (code, databaseMessage, expectedCode, expectedMessage) => {
+      rpc.mockResolvedValue({ data: null, error: { code, message: databaseMessage } });
+
+      const promise = repository.registerExpense({
+        collectorId: 'collector-1',
+        businessDate: '2026-12-26',
+        category: 'other',
+        amount: 40,
+        description: '',
+      });
+
+      await expect(promise).rejects.toMatchObject({ code: expectedCode, message: expectedMessage });
+    },
+  );
 
   it('translates a rejection-reason-required error on review', async () => {
     rpc.mockResolvedValue({
@@ -478,6 +458,29 @@ describe('SupabaseCashClosureRepository', () => {
     });
   });
 
+  it('explains a negative expected cash on submit and on validation', async () => {
+    const negativeExpectedCash = {
+      code: '23514',
+      message:
+        'new row for relation "cash_closures" violates check constraint "cash_closures_expected_non_negative_chk"',
+    };
+    getUser.mockResolvedValue({ data: { user: { id: 'collector-1' } }, error: null });
+    rpc.mockResolvedValue({ data: null, error: negativeExpectedCash });
+
+    await expect(
+      repository.submitClosure({ businessDate: '2026-12-26', deliveredAmount: 0, observation: '' }),
+    ).rejects.toMatchObject({
+      code: 'VALIDATION',
+      message: expect.stringContaining('Pide a tu supervisor que revise la apertura'),
+    });
+    await expect(
+      repository.validateClosure({ closureId: 'closure-1', observation: '' }),
+    ).rejects.toMatchObject({
+      code: 'VALIDATION',
+      message: expect.stringContaining('Revisa que la apertura y los gastos del día'),
+    });
+  });
+
   it('translates an unauthorized validation error', async () => {
     rpc.mockResolvedValue({
       data: null,
@@ -495,7 +498,7 @@ describe('SupabaseCashClosureRepository', () => {
     });
   });
 
-  it('forwards p_operation_id for expense and allowance requests and translates operation-id reuse errors', async () => {
+  it('forwards p_operation_id for expense requests and translates operation-id reuse errors', async () => {
     rpc.mockResolvedValueOnce({
       data: [
         {
@@ -528,34 +531,6 @@ describe('SupabaseCashClosureRepository', () => {
     });
 
     rpc.mockResolvedValueOnce({
-      data: [
-        {
-          request_id: 'allowance-op-1',
-          collector_id: 'collector-1',
-          business_date: '2026-10-25',
-          amount: 30,
-          status: 'pending',
-          created_at: '2026-10-25T08:00:00Z',
-        },
-      ],
-      error: null,
-    });
-
-    await repository.requestAllowance({
-      businessDate: '2026-10-25',
-      amount: 30,
-      notes: 'Viatico',
-      operationId: 'op-allowance-1',
-    });
-
-    expect(rpc).toHaveBeenCalledWith('request_cash_allowance', {
-      p_business_date: '2026-10-25',
-      p_amount: 30,
-      p_notes: 'Viatico',
-      p_operation_id: 'op-allowance-1',
-    });
-
-    rpc.mockResolvedValueOnce({
       data: null,
       error: { code: '22023', message: 'Operation id was already used for a different expense' },
     });
@@ -570,26 +545,6 @@ describe('SupabaseCashClosureRepository', () => {
     ).rejects.toMatchObject({
       code: 'VALIDATION',
       message: 'Este intento ya registró otro gasto. Cerrá el formulario y volvé a abrirlo.',
-    });
-
-    rpc.mockResolvedValueOnce({
-      data: null,
-      error: {
-        code: '22023',
-        message: 'Operation id was already used for a different allowance request',
-      },
-    });
-    await expect(
-      repository.requestAllowance({
-        businessDate: '2026-10-25',
-        amount: 40,
-        notes: 'Otro monto',
-        operationId: 'op-allowance-1',
-      }),
-    ).rejects.toMatchObject({
-      code: 'VALIDATION',
-      message:
-        'Este intento ya registró otra solicitud de viático. Cerrá el formulario y volvé a abrirlo.',
     });
   });
 });

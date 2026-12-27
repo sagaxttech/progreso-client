@@ -17,6 +17,7 @@ import { DialogModule } from 'primeng/dialog';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
+import { SelectModule } from 'primeng/select';
 import { SkeletonModule } from 'primeng/skeleton';
 import { TagModule } from 'primeng/tag';
 import {
@@ -24,8 +25,8 @@ import {
   summarizeCashDay,
 } from '../../../core/calculations/cash-closure-calculations';
 import { parseDateValue, toIsoDateLima } from '../../../core/calculations/date-time';
+import { newOperationId } from '../../../core/calculations/operation-id';
 import {
-  CashAllowanceRequest,
   CashExpense,
   CashExpenseCategory,
   CollectorCashDay,
@@ -40,6 +41,12 @@ interface OpeningFormModel {
   notes: string;
 }
 
+interface ExpenseFormModel {
+  category: CashExpenseCategory;
+  amount: number;
+  description: string;
+}
+
 interface RejectFormModel {
   reason: string;
 }
@@ -49,6 +56,11 @@ interface ValidateFormModel {
 }
 
 const emptyOpeningModel = (): OpeningFormModel => ({ amount: 0, notes: '' });
+const emptyExpenseModel = (): ExpenseFormModel => ({
+  category: 'other',
+  amount: 0,
+  description: '',
+});
 const emptyRejectModel = (): RejectFormModel => ({ reason: '' });
 const emptyValidateModel = (): ValidateFormModel => ({ observation: '' });
 
@@ -74,6 +86,7 @@ const CATEGORY_OPTIONS: Array<{ label: string; value: CashExpenseCategory }> = [
     InputTextModule,
     MessageModule,
     PenCurrency,
+    SelectModule,
     SkeletonModule,
     TagModule,
   ],
@@ -86,6 +99,7 @@ export default class AdminCashClosure {
   private readonly messageService = inject(MessageService);
 
   protected readonly loadingRows = [1, 2, 3];
+  protected readonly categoryOptions = CATEGORY_OPTIONS;
   protected readonly selectedDate = linkedSignal(() => parseDateValue(this.store.businessDate()));
 
   // Opening dialog.
@@ -105,13 +119,16 @@ export default class AdminCashClosure {
     maxLength(path.reason, 300, { message: 'El motivo no puede superar 300 caracteres.' });
   });
 
-  // Reject-allowance dialog (approve happens directly from the list).
-  protected readonly allowanceRejectDialogVisible = signal(false);
-  protected readonly rejectingAllowanceRequest = signal<CashAllowanceRequest | null>(null);
-  protected readonly allowanceRejectModel = signal<RejectFormModel>(emptyRejectModel());
-  protected readonly allowanceRejectForm = form(this.allowanceRejectModel, (path) => {
-    required(path.reason, { message: 'Ingresá el motivo del rechazo.' });
-    maxLength(path.reason, 300, { message: 'El motivo no puede superar 300 caracteres.' });
+  // Register-expense dialog: back office registers an expense that is approved at once.
+  private expenseOperationId = newOperationId();
+  protected readonly expenseDialogVisible = signal(false);
+  protected readonly expenseModel = signal<ExpenseFormModel>(emptyExpenseModel());
+  protected readonly expenseForm = form(this.expenseModel, (path) => {
+    required(path.category, { message: 'Selecciona la categoría.' });
+    min(path.amount, 0.01, { message: 'El monto debe ser mayor que cero.' });
+    maxLength(path.description, 300, {
+      message: 'La descripción no puede superar 300 caracteres.',
+    });
   });
 
   // Validate-closure dialog.
@@ -165,10 +182,6 @@ export default class AdminCashClosure {
     return day.expenses.filter((expense) => expense.status === 'pending').length;
   }
 
-  protected pendingAllowanceCountFor(day: CollectorCashDay): number {
-    return day.allowanceRequests.filter((request) => request.status === 'pending').length;
-  }
-
   // ----------------------------------------------------------------
   // Opening
   // ----------------------------------------------------------------
@@ -204,49 +217,38 @@ export default class AdminCashClosure {
   }
 
   // ----------------------------------------------------------------
-  // Review allowance requests
+  // Register expense
   // ----------------------------------------------------------------
 
-  protected async approveAllowanceRequest(request: CashAllowanceRequest): Promise<void> {
-    const ok = await this.store.reviewAllowanceRequest({
-      requestId: request.id,
-      approve: true,
-      reason: '',
-    });
-    if (ok) {
-      this.messageService.add({
-        severity: 'success',
-        summary: 'Viático aprobado',
-        detail: 'El monto se sumó al efectivo esperado del cobrador.',
-      });
-    }
-  }
-
-  protected openAllowanceRejectDialog(request: CashAllowanceRequest): void {
+  protected openExpenseDialog(): void {
     this.store.clearError();
-    this.rejectingAllowanceRequest.set(request);
-    this.allowanceRejectModel.set(emptyRejectModel());
-    this.allowanceRejectForm().reset();
-    this.allowanceRejectDialogVisible.set(true);
+    this.expenseModel.set(emptyExpenseModel());
+    this.expenseForm().reset();
+    this.expenseOperationId = newOperationId();
+    this.expenseDialogVisible.set(true);
   }
 
-  protected submitAllowanceReject(): void {
-    const request = this.rejectingAllowanceRequest();
-    if (!request) return;
+  protected submitExpense(): void {
+    const day = this.store.selectedDay();
+    if (!day) return;
 
-    void submit(this.allowanceRejectForm, async () => {
-      const ok = await this.store.reviewAllowanceRequest({
-        requestId: request.id,
-        approve: false,
-        reason: this.allowanceRejectModel().reason.trim(),
+    void submit(this.expenseForm, async () => {
+      const model = this.expenseModel();
+      const ok = await this.store.registerExpense({
+        collectorId: day.collectorId,
+        category: model.category,
+        amount: model.amount,
+        description: model.description.trim(),
+        operationId: this.expenseOperationId,
       });
 
       if (ok) {
-        this.allowanceRejectDialogVisible.set(false);
+        this.expenseOperationId = newOperationId();
+        this.expenseDialogVisible.set(false);
         this.messageService.add({
-          severity: 'info',
-          summary: 'Viático rechazado',
-          detail: 'La solicitud no modificó el efectivo esperado.',
+          severity: 'success',
+          summary: 'Gasto registrado',
+          detail: `Se descontó del efectivo esperado de ${day.collectorName}.`,
         });
       }
     });

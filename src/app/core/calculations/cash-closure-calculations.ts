@@ -24,6 +24,8 @@ export function emptyCashDayBreakdown(collectorId: string, businessDate: string)
 /**
  * Expected cash = opening + allowances + cash collections - voided cash collections
  *   - cash loan disbursements + voided loans - approved cash operating expenses.
+ * Allowances are only the legacy viático inflows left on validated days: since
+ * `20261227011500_operating_expenses_replace_allowances.sql` a viático is an operating expense.
  *
  * Mirrors `private.collector_expected_cash` (latest definition in
  * `supabase/migrations/20261211032139_cash_void_original_day.sql`) exactly — keep both in sync.

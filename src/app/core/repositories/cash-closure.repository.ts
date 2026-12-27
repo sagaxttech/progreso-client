@@ -1,14 +1,12 @@
 import { InjectionToken } from '@angular/core';
 import {
   CashClosure,
-  CashAllowanceRequest,
   CashCollectorOption,
   CashExpense,
   CollectorCashDay,
+  RegisterCashExpenseInput,
   RegisterCashOpeningInput,
-  RequestCashAllowanceInput,
   RequestCashExpenseInput,
-  ReviewCashAllowanceRequestInput,
   ReviewCashExpenseInput,
   SubmitCashClosureInput,
   ValidateCashClosureInput,
@@ -24,10 +22,10 @@ export interface CashClosureRepository {
   listDay(businessDate: string): Promise<CollectorCashDay[]>;
 
   registerOpening(input: RegisterCashOpeningInput): Promise<void>;
-  requestAllowance(input: RequestCashAllowanceInput): Promise<CashAllowanceRequest>;
-  reviewAllowanceRequest(input: ReviewCashAllowanceRequestInput): Promise<void>;
 
   requestExpense(input: RequestCashExpenseInput): Promise<CashExpense>;
+  /** Back office only: the expense is approved at once and lowers the expected cash. */
+  registerExpense(input: RegisterCashExpenseInput): Promise<void>;
   reviewExpense(input: ReviewCashExpenseInput): Promise<void>;
 
   submitClosure(input: SubmitCashClosureInput): Promise<CashClosure>;

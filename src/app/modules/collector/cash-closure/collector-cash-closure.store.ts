@@ -2,16 +2,12 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 import { calculateExpectedCash } from '../../../core/calculations/cash-closure-calculations';
 import { currentLimaDate } from '../../../core/calculations/date-time';
 import { AppError } from '../../../core/errors/app-error';
-import {
-  CollectorCashDay,
-  RequestCashAllowanceInput,
-  RequestCashExpenseInput,
-} from '../../../core/models/cash-closure.model';
+import { CollectorCashDay, RequestCashExpenseInput } from '../../../core/models/cash-closure.model';
 import { CASH_CLOSURE_REPOSITORY } from '../../../core/repositories/cash-closure.repository';
 
 /**
- * The collector's own daily cash closure screen: view today's breakdown, request allowances or
- * expenses, and submit the closure. Registering the opening float and reviewing requests are
+ * The collector's own daily cash closure screen: view today's breakdown, request expenses, and
+ * submit the closure. Registering the opening float or an expense, and reviewing requests, are
  * admin/supervisor-only actions (see `modules/admin/cash-closure/cash-closure.store.ts`).
  */
 @Injectable()
@@ -49,14 +45,6 @@ export class CollectorCashClosureStore {
       () => this.repository.requestExpense({ ...input, businessDate: this.businessDate() }),
       'No se pudo registrar el gasto.',
       'El gasto se registró, pero no se pudo actualizar la información.',
-    );
-  }
-
-  async requestAllowance(input: Omit<RequestCashAllowanceInput, 'businessDate'>): Promise<boolean> {
-    return this.mutate(
-      () => this.repository.requestAllowance({ ...input, businessDate: this.businessDate() }),
-      'No se pudo solicitar el viático.',
-      'El viático se solicitó, pero no se pudo actualizar la información.',
     );
   }
 
