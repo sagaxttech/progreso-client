@@ -253,6 +253,35 @@ export async function expectResponsiveRoutes(
 }
 
 /**
+ * Inter is declared but not loaded, so every device draws the app with its own font: Roboto on
+ * Android, San Francisco on iPhone, Segoe UI on Windows, DejaVu Sans on the Linux CI runner. Wide
+ * fonts are the hard case for amounts, so these tests use one everywhere (Verdana where it exists,
+ * DejaVu Sans on Linux): a Windows run then fails where CI fails.
+ */
+export async function useWideFont(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    document.addEventListener('DOMContentLoaded', () => {
+      const style = document.createElement('style');
+      style.textContent = 'body { font-family: Verdana, "DejaVu Sans", sans-serif !important; }';
+      document.head.append(style);
+    });
+  });
+}
+
+/** Amounts live in `<dd>` cells; one wider than its cell overlaps the next column. */
+export function spilledAmounts(page: Page): Promise<string[]> {
+  return page
+    .locator('#main-content dd')
+    .evaluateAll((cells) =>
+      cells
+        .filter(
+          (cell) => cell.getClientRects().length > 0 && cell.scrollWidth > cell.clientWidth + 1,
+        )
+        .map((cell) => cell.textContent?.replace(/\s+/g, ' ').trim() ?? ''),
+    );
+}
+
+/**
  * The shell scrolls inside `<main id="main-content">`, so content wider than the screen widens
  * that container, never the document: both must be checked.
  */

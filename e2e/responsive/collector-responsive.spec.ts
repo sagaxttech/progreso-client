@@ -4,7 +4,12 @@ import {
   LONG_NAME_CUSTOMER_ID,
   stubCollectorData,
 } from '../support/collector-fixtures';
-import { expectNoHorizontalOverflow, prepareResponsiveSmoke } from '../support/responsive-smoke';
+import {
+  expectNoHorizontalOverflow,
+  prepareResponsiveSmoke,
+  spilledAmounts,
+  useWideFont,
+} from '../support/responsive-smoke';
 
 const viewports = [
   { name: '320 px', width: 320, height: 640 },
@@ -25,39 +30,10 @@ const screens = [
   { name: 'cierre de caja', path: '/cobrador/cierre-caja', heading: 'Cierre de caja' },
 ] as const;
 
-/**
- * Inter is declared but not loaded, so every device draws the app with its own font: Roboto on
- * Android, San Francisco on iPhone, Segoe UI on Windows, DejaVu Sans on the Linux CI runner. Wide
- * fonts are the hard case for amounts, so these tests use one everywhere (Verdana where it exists,
- * DejaVu Sans on Linux): a Windows run then fails where CI fails.
- */
-async function useWideFont(page: Page): Promise<void> {
-  await page.addInitScript(() => {
-    document.addEventListener('DOMContentLoaded', () => {
-      const style = document.createElement('style');
-      style.textContent = 'body { font-family: Verdana, "DejaVu Sans", sans-serif !important; }';
-      document.head.append(style);
-    });
-  });
-}
-
 async function openScreen(page: Page, screen: (typeof screens)[number]): Promise<void> {
   await page.goto(screen.path);
   await expect(page.getByRole('heading', { name: screen.heading }).first()).toBeVisible();
   await page.waitForLoadState('networkidle');
-}
-
-/** Amounts live in `<dd>` cells; one wider than its cell overlaps the next column. */
-function spilledAmounts(page: Page): Promise<string[]> {
-  return page
-    .locator('#main-content dd')
-    .evaluateAll((cells) =>
-      cells
-        .filter(
-          (cell) => cell.getClientRects().length > 0 && cell.scrollWidth > cell.clientWidth + 1,
-        )
-        .map((cell) => cell.textContent?.replace(/\s+/g, ' ').trim() ?? ''),
-    );
 }
 
 test.describe('pantallas del cobrador con una cartera real', () => {

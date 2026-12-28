@@ -72,6 +72,7 @@ describe('SupabaseCashClosureRepository', () => {
               loan_void_amount: 100,
               same_day_loan_void_amount: 60,
               operating_expense_amount: 50,
+              renewed_balance_amount: 281,
             },
           ],
           error: null,
@@ -140,6 +141,7 @@ describe('SupabaseCashClosureRepository', () => {
       loanVoidAmount: 100,
       sameDayLoanVoidAmount: 60,
       operatingExpenseAmount: 50,
+      renewedBalanceAmount: 281,
     });
     expect(day.closure).toMatchObject({
       id: 'closure-1',
@@ -149,6 +151,8 @@ describe('SupabaseCashClosureRepository', () => {
     expect(day.expenses).toEqual([
       expect.objectContaining({ id: 'expense-1', category: 'fuel', status: 'approved' }),
     ]);
+    expect(day.loans).toEqual([]);
+    expect(from).not.toHaveBeenCalledWith('collector_cash_day_loans');
   });
 
   it('returns an empty day when the collector has no movements yet', async () => {
@@ -197,14 +201,132 @@ describe('SupabaseCashClosureRepository', () => {
         }),
       )
       .mockReturnValueOnce(chain({ data: [], error: null }))
+      .mockReturnValueOnce(chain({ data: [], error: null }))
       .mockReturnValueOnce(chain({ data: [], error: null }));
 
     const days = await repository.listDay('2026-10-25');
 
     expect(days).toHaveLength(2);
     expect(days[0].breakdown.openingAmount).toBe(1000);
+    expect(days[0].breakdown.renewedBalanceAmount).toBe(0);
     expect(days[1].breakdown.openingAmount).toBe(0);
     expect(days[1].closure).toBeNull();
+    expect(days[1].loans).toEqual([]);
+  });
+
+  it('lists the loans of the day for each collector in listDay', async () => {
+    from
+      .mockReturnValueOnce(
+        chain({
+          data: [
+            { id: 'collector-1', full_name: 'Pedro Castillo' },
+            { id: 'collector-2', full_name: 'Luis Ramos' },
+          ],
+          error: null,
+        }),
+      )
+      .mockReturnValueOnce(chain({ data: [], error: null }))
+      .mockReturnValueOnce(chain({ data: [], error: null }))
+      .mockReturnValueOnce(chain({ data: [], error: null }))
+      .mockReturnValueOnce(
+        chain({
+          data: [
+            {
+              collector_id: 'collector-1',
+              business_date: '2026-12-26',
+              movement_id: 'movement-1',
+              loan_id: 'loan-1',
+              customer_id: 'customer-1',
+              customer_name: 'Merly Torres',
+              is_renewal: true,
+              principal_amount: 400,
+              cash_amount: 119,
+              renewed_balance_amount: 281,
+              voided_same_day: false,
+              loan_status: 'active',
+              occurred_at: '2026-12-26T15:00:00Z',
+            },
+            {
+              collector_id: 'collector-2',
+              business_date: '2026-12-26',
+              movement_id: 'movement-2',
+              loan_id: 'loan-2',
+              customer_id: 'customer-2',
+              customer_name: null,
+              is_renewal: null,
+              principal_amount: null,
+              cash_amount: 250,
+              renewed_balance_amount: 0,
+              voided_same_day: true,
+              loan_status: null,
+              occurred_at: '2026-12-26T16:00:00Z',
+            },
+            {
+              collector_id: null,
+              business_date: '2026-12-26',
+              movement_id: 'movement-3',
+              loan_id: null,
+              customer_id: null,
+              customer_name: null,
+              is_renewal: null,
+              principal_amount: null,
+              cash_amount: 100,
+              renewed_balance_amount: 0,
+              voided_same_day: false,
+              loan_status: null,
+              occurred_at: '2026-12-26T17:00:00Z',
+            },
+          ],
+          error: null,
+        }),
+      );
+
+    const days = await repository.listDay('2026-12-26');
+
+    expect(from).toHaveBeenLastCalledWith('collector_cash_day_loans');
+    expect(days[0].loans).toEqual([
+      {
+        movementId: 'movement-1',
+        loanId: 'loan-1',
+        customerId: 'customer-1',
+        customerName: 'Merly Torres',
+        isRenewal: true,
+        principalAmount: 400,
+        cashAmount: 119,
+        renewedBalanceAmount: 281,
+        voidedSameDay: false,
+        loanStatus: 'active',
+        occurredAt: '2026-12-26T15:00:00Z',
+      },
+    ]);
+    // A loan hidden by RLS only shows its cash, which then stands for its capital.
+    expect(days[1].loans).toEqual([
+      expect.objectContaining({
+        movementId: 'movement-2',
+        customerName: null,
+        isRenewal: false,
+        principalAmount: 250,
+        cashAmount: 250,
+        voidedSameDay: true,
+        loanStatus: null,
+      }),
+    ]);
+  });
+
+  it('fails listDay when the loans of the day cannot be loaded', async () => {
+    from
+      .mockReturnValueOnce(chain({ data: [], error: null }))
+      .mockReturnValueOnce(chain({ data: [], error: null }))
+      .mockReturnValueOnce(chain({ data: [], error: null }))
+      .mockReturnValueOnce(chain({ data: [], error: null }))
+      .mockReturnValueOnce(
+        chain({ data: null, error: { code: 'PGRST205', message: 'relation not found' } }),
+      );
+
+    await expect(repository.listDay('2026-12-26')).rejects.toMatchObject({
+      code: 'SUPABASE_RPC',
+      message: 'No se pudieron cargar los préstamos del día.',
+    });
   });
 
   it('registers an opening float via RPC', async () => {

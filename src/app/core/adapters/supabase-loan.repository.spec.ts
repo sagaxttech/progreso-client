@@ -325,6 +325,14 @@ describe('SupabaseLoanRepository', () => {
       'No se puede cambiar el capital porque el desembolso ya forma parte de un cierre de caja.',
     ],
     [
+      'Principal must be greater than the balance carried from the previous loan',
+      'El capital debe ser mayor que el saldo que pasó del préstamo anterior.',
+    ],
+    [
+      'A renewal without cash disbursement cannot change its principal',
+      'Esta renovación no entregó efectivo, así que no se puede cambiar su capital. Para corregirlo hay que anularla y registrarla de nuevo.',
+    ],
+    [
       'Loan active schedule is inconsistent',
       'No se puede editar el préstamo porque sus datos financieros son inconsistentes.',
     ],

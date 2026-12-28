@@ -35,6 +35,7 @@
 | 0.11 | 12/12/2026 | En **Cobranza de hoy**, **Cobrado** incluye los pagos que terminan de pagar un préstamo o se hacen antes de renovarlo, y coincide con el cierre de caja. La meta del día ya no baja cuando un cliente termina de pagar o renueva | Equipo TI |
 | 0.12 | 12/12/2026 | Se incorpora **Auditoría** (ADM-10) para consultar quién registró o cambió cada dato, cuándo y por qué. **Roles y permisos** y el horario de cobradores pasan a funciones no disponibles, porque ya no están en el menú. Se completan los indicadores del Dashboard. Primera edición en Word | Equipo TI |
 | 0.13 | 12/12/2026 | Cada préstamo cuenta en la caja de su **fecha del préstamo**, no del día en que se registró. El cobrador solo registra préstamos con la fecha de hoy; uno de otro día lo registra el administrador o el supervisor. No se aceptan fechas futuras. Cambiar la fecha de un préstamo lleva su desembolso a la caja de la nueva fecha | Equipo TI |
+| 0.14 | 27/12/2026 | En **Cierre de caja**, una renovación se muestra como en la hoja de la oficina: **Préstamos entregados** muestra el capital, con la parte entregada en efectivo debajo, y el saldo del préstamo anterior cuenta como cobrado (**Saldo anterior pagado con renovación**). El efectivo esperado no cambia. El administrador y el supervisor ven la lista **Préstamos del día** | Equipo TI |
 
 ### 1.2 Objetivo
 
@@ -455,10 +456,17 @@ Un préstamo anulado tampoco se borra:
 1. Abra **Cierre de caja** y seleccione la fecha.
 2. Seleccione un cobrador.
 3. Si corresponde, registre la apertura del día.
-4. Revise cobranza, desembolsos y gastos operativos. Los desembolsos son los préstamos con fecha de ese día, aunque se hayan registrado después. Los montos ya descuentan los pagos y préstamos anulados de ese día (nota **Anulados**). Si aparece **Ajuste de días validados**, corresponde a anulaciones de días cuyo cierre ya estaba validado.
+4. Revise cobranza, préstamos entregados y gastos operativos. Los préstamos son los que tienen fecha de ese día, aunque se hayan registrado después, y se muestran por su capital. La lista **Préstamos del día** detalla cada uno: nuevo o renovación, capital, saldo anterior y efectivo entregado. Los montos ya descuentan los pagos y préstamos anulados de ese día (nota **Anulados**). Si aparece **Ajuste de días validados**, corresponde a anulaciones de días cuyo cierre ya estaba validado.
 5. Apruebe o rechace los gastos pendientes que solicitó el cobrador. Para rechazar, registre el motivo. Si el cobrador gastó en la ruta y no lo solicitó (por ejemplo, un viático pagado con el efectivo de la apertura), seleccione **Registrar gasto**, elija la categoría e indique monto y descripción: el gasto queda aprobado y se descuenta del efectivo esperado de ese cobrador en la fecha seleccionada. No se puede registrar en un día ya validado ni en una fecha futura.
 6. Cuando el cobrador haya enviado su cierre, compare esperado, entregado y diferencia.
 7. Seleccione **Validar cierre**, agregue la observación necesaria y confirme.
+
+**Renovaciones en el cierre.** Una renovación se muestra como en la hoja de la oficina. Por ejemplo, una renovación de S/ 400 que incorpora S/ 281 de saldo del préstamo anterior:
+
+- **Préstamos entregados** suma los S/ 400 de capital y debajo indica **En efectivo** S/ 119.
+- **Saldo anterior pagado con renovación** muestra S/ 281, y **Total cobranza** los incluye.
+- Esos S/ 281 no son efectivo: el cliente pagó el préstamo anterior con el nuevo. Por eso el efectivo esperado solo descuenta los S/ 119 que salieron de la caja.
+- En un día con renovaciones, **Total cobranza** es mayor que el **Cobrado** de la ruta del cobrador y que la cobranza de **Analíticas**, que solo suman pagos.
 
 **Resultado esperado:** el cierre queda validado con fecha, responsable y observación. No valide si existen diferencias sin explicación o solicitudes pendientes relevantes.
 
@@ -586,7 +594,7 @@ El supervisor comparte las pantallas operativas de administración, pero **no cr
 5. Seleccione la tarjeta del cliente o la acción de pago para abrir su detalle.
 6. Use la paginación para recorrer la lista completa.
 
-**Cobrado** suma todos los pagos vigentes que registró hoy, también el que termina de pagar un préstamo o se hace antes de renovarlo, y coincide con el total cobrado de su cierre de caja. **Esperado** y **Cobrar hoy** no bajan durante el día: si un cliente paga hoy y termina o renueva su préstamo, sigue en la meta y aparece como **Pagó hoy**.
+**Cobrado** suma todos los pagos vigentes que registró hoy, también el que termina de pagar un préstamo o se hace antes de renovarlo, y coincide con lo cobrado en efectivo y por Yape, Plin o transferencia en su cierre de caja. El total del cierre suma además el saldo anterior que un cliente pagó con una renovación, porque no es un pago registrado en la ruta. **Esperado** y **Cobrar hoy** no bajan durante el día: si un cliente paga hoy y termina o renueva su préstamo, sigue en la meta y aparece como **Pagó hoy**.
 
 **Resultado esperado:** se muestra únicamente la cartera asignada al cobrador y se abre el cliente seleccionado.
 
@@ -682,7 +690,7 @@ El supervisor comparte las pantallas operativas de administración, pero **no cr
 **Objetivo:** Informar movimientos del día y declarar el efectivo entregado.  
 **Prerrequisitos:** Jornada abierta y cierre todavía no enviado.
 
-1. Abra **Cierre de caja** y revise el efectivo esperado y el detalle del día. Lo cobrado ya descuenta los pagos anulados de ese día, y los préstamos son los que tienen fecha de ese día.
+1. Abra **Cierre de caja** y revise el efectivo esperado y el detalle del día. Lo cobrado ya descuenta los pagos anulados de ese día, y los préstamos son los que tienen fecha de ese día. En una renovación, **Préstamos entregados** muestra el capital y, debajo, lo que entregó en efectivo; el saldo del préstamo anterior aparece como **Saldo anterior pagado con renovación** y no es efectivo.
 2. Para un gasto de la ruta, incluido un viático (movilidad, alimentación, combustible, una reparación), seleccione **Solicitar gasto**, elija la categoría, indique monto y descripción, y envíe. El viático sale del efectivo que usted ya tiene (apertura y cobranza); por eso, cuando se aprueba, se descuenta del efectivo esperado.
 3. Consulte si los gastos están pendientes, aprobados o rechazados. Lea el motivo si fueron rechazados. Un gasto que registró el administrador aparece ya aprobado.
 4. Al terminar la ruta, seleccione **Enviar mi cierre**.
@@ -768,6 +776,9 @@ El cliente puede tener una restricción por atraso, una operación pendiente o c
 **¿Por qué un préstamo registrado hoy no aparece en el cierre de caja de hoy?**  
 Porque su fecha es de otro día. Cada préstamo cuenta en la caja de su fecha del préstamo, igual que un pago cuenta en la caja de su fecha del pago. Así el cierre de cada día coincide con lo que realmente se entregó ese día.
 
+**¿Por qué una renovación figura en el cierre por su capital si solo se entregó una parte en efectivo?**  
+Porque el cierre la muestra como la hoja de la oficina. El saldo del préstamo anterior pasó al préstamo nuevo: el cliente lo pagó con la renovación. Ese saldo aparece como **Saldo anterior pagado con renovación**, compensa la parte del capital que no salió en efectivo, y el efectivo esperado solo descuenta lo que realmente se entregó.
+
 **¿Qué información debo enviar a soporte?**  
 Indique fecha y hora, rol, módulo, acción realizada, mensaje exacto y una captura sin PIN ni información personal innecesaria. No envíe credenciales.
 
@@ -803,6 +814,7 @@ Indique fecha y hora, rol, módulo, acción realizada, mensaje exacto y una capt
 | Frecuencia | Periodicidad diaria, semanal o mensual del cronograma |
 | Mora o atraso | Incumplimiento acumulado respecto del cronograma |
 | Renovación | Nuevo préstamo relacionado con el anterior e incorporando saldo cuando corresponde |
+| Saldo anterior pagado con renovación | Saldo del préstamo anterior que pasa al capital de la renovación; en el cierre de caja cuenta como cobrado, pero no es efectivo |
 | Corrección | Cambio trazable que conserva el registro original y su motivo |
 | Cierre de caja | Comparación diaria entre efectivo esperado y entregado |
 | Desembolso | Efectivo entregado al cliente al crear o renovar un préstamo; cuenta en la caja de la fecha del préstamo |

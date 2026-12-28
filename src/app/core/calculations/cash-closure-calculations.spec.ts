@@ -1,13 +1,31 @@
-import { CashDayBreakdown } from '../models/cash-closure.model';
+import { CashDayBreakdown, CashDayLoan } from '../models/cash-closure.model';
 import {
   calculateExpectedCash,
   calculateTotalCollected,
   emptyCashDayBreakdown,
   summarizeCashDay,
+  summarizeDayLoans,
 } from './cash-closure-calculations';
 
 function breakdown(partial: Partial<CashDayBreakdown>): CashDayBreakdown {
   return { ...emptyCashDayBreakdown('collector-1', '2026-12-10'), ...partial };
+}
+
+function dayLoan(partial: Partial<CashDayLoan>): CashDayLoan {
+  return {
+    movementId: 'movement-1',
+    loanId: 'loan-1',
+    customerId: 'customer-1',
+    customerName: 'Cliente',
+    isRenewal: false,
+    principalAmount: 0,
+    cashAmount: 0,
+    renewedBalanceAmount: 0,
+    voidedSameDay: false,
+    loanStatus: 'active',
+    occurredAt: '2026-12-26T14:00:00Z',
+    ...partial,
+  };
 }
 
 describe('cash closure calculations', () => {
@@ -28,9 +46,79 @@ describe('cash closure calculations', () => {
       netDigitalCollected: 0,
       totalCollected: 1337,
       netLoanDisbursement: 600,
+      renewedBalance: 0,
+      loanCapital: 600,
       validatedDayAdjustment: 0,
       expectedCash: 820,
     });
+  });
+
+  it('presents a renewal gross, like the sheet, without changing the expected cash', () => {
+    // A renewal of 400 delivered 119: the other 281 paid off the previous loan's balance.
+    // A loan of 200 was voided the same day.
+    const day = breakdown({
+      openingAmount: 1600,
+      cashCollectedAmount: 300,
+      yapeCollectedAmount: 50,
+      loanDisbursementAmount: 1719,
+      loanVoidAmount: 200,
+      sameDayLoanVoidAmount: 200,
+      renewedBalanceAmount: 281,
+    });
+
+    const summary = summarizeCashDay(day);
+
+    expect(summary.netLoanDisbursement).toBe(1519);
+    expect(summary.renewedBalance).toBe(281);
+    expect(summary.loanCapital).toBe(1800);
+    expect(summary.totalCollected).toBe(631);
+    expect(summary.expectedCash).toBe(
+      summarizeCashDay({ ...day, renewedBalanceAmount: 0 }).expectedCash,
+    );
+    expect(summary.expectedCash).toBe(381);
+    expect(
+      day.openingAmount +
+        summary.netCashCollected +
+        summary.renewedBalance -
+        summary.loanCapital -
+        day.operatingExpenseAmount +
+        summary.validatedDayAdjustment,
+    ).toBe(summary.expectedCash);
+  });
+
+  it('totals the day loans without the ones voided the same day', () => {
+    const loans = [
+      dayLoan({
+        movementId: 'renewal',
+        isRenewal: true,
+        principalAmount: 400,
+        cashAmount: 119,
+        renewedBalanceAmount: 281,
+      }),
+      dayLoan({ movementId: 'new', principalAmount: 1400, cashAmount: 1400 }),
+      dayLoan({
+        movementId: 'voided',
+        principalAmount: 200,
+        cashAmount: 200,
+        voidedSameDay: true,
+        loanStatus: 'voided',
+      }),
+      // Voided on a later day because this day was already validated: it still counts here.
+      dayLoan({
+        movementId: 'voided-later',
+        principalAmount: 50.5,
+        cashAmount: 50.5,
+        loanStatus: 'voided',
+      }),
+    ];
+
+    expect(summarizeDayLoans(loans)).toEqual({
+      count: 3,
+      principal: 1850.5,
+      renewedBalance: 281,
+      cash: 1569.5,
+    });
+    expect(summarizeDayLoans([])).toEqual({ count: 0, principal: 0, renewedBalance: 0, cash: 0 });
   });
 
   it('gives back the cash of voided loans and keeps voids of validated days as an adjustment', () => {

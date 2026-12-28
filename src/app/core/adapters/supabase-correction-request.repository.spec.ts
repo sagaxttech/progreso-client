@@ -225,8 +225,16 @@ describe('SupabaseCorrectionRequestRepository', () => {
       'Cannot register cash movements once the cash closure has been validated',
       'El cierre de caja de esa fecha ya fue validado: el desembolso no se puede mover a ese día ni sacar de él.',
     ],
+    [
+      'Principal must be greater than the balance carried from the previous loan',
+      'El capital debe ser mayor que el saldo que pasó del préstamo anterior.',
+    ],
+    [
+      'A renewal without cash disbursement cannot change its principal',
+      'Esta renovación no entregó efectivo, así que no se puede cambiar su capital. Para corregirlo hay que anularla y registrarla de nuevo.',
+    ],
   ])(
-    'explains the start date error %s when resolving an edit request',
+    'explains the loan edit error %s when resolving an edit request',
     async (databaseMessage, expectedMessage) => {
       rpc.mockResolvedValueOnce({
         data: null,
