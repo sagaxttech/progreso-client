@@ -5,6 +5,7 @@ import {
   CashClosure,
   CashCollectorOption,
   CashDayBreakdown,
+  CashDayLoan,
   CashExpense,
   CollectorCashDay,
   RegisterCashExpenseInput,
@@ -20,6 +21,7 @@ import { Database } from '../supabase/database.types';
 import { SUPABASE } from '../supabase/supabase-client';
 
 type BreakdownRow = Database['public']['Views']['collector_cash_day_breakdown']['Row'];
+type DayLoanRow = Database['public']['Views']['collector_cash_day_loans']['Row'];
 type ClosureRow = Database['public']['Tables']['cash_closures']['Row'];
 type ExpenseRow = Database['public']['Tables']['cash_expenses']['Row'];
 
@@ -60,14 +62,21 @@ export class SupabaseCashClosureRepository implements CashClosureRepository {
 
   async listDay(businessDate: string): Promise<CollectorCashDay[]> {
     const collectors = await this.listActiveCollectors();
-    const days = await this.fetchDays(businessDate);
+    const [days, loansByCollector] = await Promise.all([
+      this.fetchDays(businessDate),
+      this.fetchDayLoans(businessDate),
+    ]);
     const byCollector = new Map(days.map((day) => [day.collectorId, day]));
 
     return collectors.map((collector) => {
-      const day = byCollector.get(collector.id);
-      return day
-        ? { ...day, collectorName: collector.fullName }
-        : this.emptyDay(collector.id, collector.fullName, businessDate);
+      const day =
+        byCollector.get(collector.id) ??
+        this.emptyDay(collector.id, collector.fullName, businessDate);
+      return {
+        ...day,
+        collectorName: collector.fullName,
+        loans: loansByCollector.get(collector.id) ?? [],
+      };
     });
   }
 
@@ -271,7 +280,29 @@ export class SupabaseCashClosureRepository implements CashClosureRepository {
         emptyCashDayBreakdown(currentCollectorId, businessDate),
       closure: closureByCollector.get(currentCollectorId) ?? null,
       expenses: expensesByCollector.get(currentCollectorId) ?? [],
+      loans: [],
     }));
+  }
+
+  private async fetchDayLoans(businessDate: string): Promise<Map<string, CashDayLoan[]>> {
+    const { data, error } = await this.supabase
+      .from('collector_cash_day_loans')
+      .select('*')
+      .eq('business_date', businessDate)
+      .order('occurred_at', { ascending: true });
+
+    if (error) {
+      throw this.toAppError(error, 'No se pudieron cargar los préstamos del día.');
+    }
+
+    const loansByCollector = new Map<string, CashDayLoan[]>();
+    for (const row of data ?? []) {
+      if (row.collector_id === null || row.movement_id === null) continue;
+      const list = loansByCollector.get(row.collector_id) ?? [];
+      list.push(this.toDayLoan(row));
+      loansByCollector.set(row.collector_id, list);
+    }
+    return loansByCollector;
   }
 
   private emptyDay(
@@ -286,6 +317,7 @@ export class SupabaseCashClosureRepository implements CashClosureRepository {
       breakdown: emptyCashDayBreakdown(collectorId, businessDate),
       closure: null,
       expenses: [],
+      loans: [],
     };
   }
 
@@ -306,6 +338,26 @@ export class SupabaseCashClosureRepository implements CashClosureRepository {
       loanVoidAmount: Number(row.loan_void_amount ?? 0),
       sameDayLoanVoidAmount: Number(row.same_day_loan_void_amount ?? 0),
       operatingExpenseAmount: Number(row.operating_expense_amount ?? 0),
+      renewedBalanceAmount: Number(row.renewed_balance_amount ?? 0),
+    };
+  }
+
+  private toDayLoan(row: DayLoanRow): CashDayLoan {
+    const cashAmount = Number(row.cash_amount ?? 0);
+
+    return {
+      movementId: row.movement_id ?? '',
+      loanId: row.loan_id,
+      customerId: row.customer_id,
+      customerName: row.customer_name,
+      isRenewal: row.is_renewal ?? false,
+      // RLS may hide the loan: then only its cash is known.
+      principalAmount: Number(row.principal_amount ?? cashAmount),
+      cashAmount,
+      renewedBalanceAmount: Number(row.renewed_balance_amount ?? 0),
+      voidedSameDay: row.voided_same_day ?? false,
+      loanStatus: row.loan_status,
+      occurredAt: row.occurred_at ?? '',
     };
   }
 

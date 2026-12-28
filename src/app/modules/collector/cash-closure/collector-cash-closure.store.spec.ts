@@ -28,6 +28,7 @@ const breakdown: CashDayBreakdown = {
   loanVoidAmount: 0,
   sameDayLoanVoidAmount: 0,
   operatingExpenseAmount: 50,
+  renewedBalanceAmount: 0,
 };
 
 const day: CollectorCashDay = {
@@ -37,6 +38,7 @@ const day: CollectorCashDay = {
   breakdown,
   closure: null,
   expenses: [],
+  loans: [],
 };
 
 const expense: CashExpense = {

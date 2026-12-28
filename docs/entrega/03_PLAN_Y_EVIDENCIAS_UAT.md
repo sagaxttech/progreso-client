@@ -550,9 +550,9 @@ Los códigos de requisito son referencias internas de este plan y no sustituyen 
 3. Buscar un cliente y usar cada filtro de cobranza.
 4. Cambiar el orden y recorrer la paginación.
 5. Abrir un cliente desde su tarjeta.
-6. Registrar un pago que termine de pagar un préstamo y comparar **Cobrado** con el total cobrado de **Cierre de caja**.
+6. Registrar un pago que termine de pagar un préstamo y comparar **Cobrado** con lo cobrado en efectivo y por Yape, Plin o transferencia en **Cierre de caja**.
 
-**Resultado esperado:** la vista prioriza la cartera propia, los totales y contadores cambian coherentemente con los filtros y el detalle corresponde al cliente elegido. **Cobrado** coincide con el total cobrado del cierre de caja, también después de un pago que termina o renueva un préstamo, y la meta del día no baja.
+**Resultado esperado:** la vista prioriza la cartera propia, los totales y contadores cambian coherentemente con los filtros y el detalle corresponde al cliente elegido. **Cobrado** coincide con lo cobrado en efectivo y digital del cierre de caja, también después de un pago que termina o renueva un préstamo, y la meta del día no baja. Si ese día hubo una renovación que incorpora saldo, el total cobrado del cierre es mayor por ese saldo.
 
 **Resultado obtenido:** ________________________________________________________________  
 **Estado:** ☐ No ejecutado ☐ Aprobado ☐ Aprobado con observación ☐ Fallido ☐ Bloqueado  
@@ -653,8 +653,9 @@ Los códigos de requisito son referencias internas de este plan y no sustituyen 
 3. Confirmar y revisar la relación con el préstamo anterior.
 4. Abrir DAT-CLI-RESTRINGIDO e intentar renovar o crear un préstamo.
 5. Registrar los pagos necesarios para ponerlo al día y volver a revisar su elegibilidad.
+6. Abrir **Cierre de caja** del día de la renovación como cobrador y como administrador.
 
-**Resultado esperado:** la renovación válida crea el nuevo cronograma y cierra/enlaza el anterior; el cliente con más de cinco días calendario desde la cuota impaga más antigua queda bloqueado y recupera elegibilidad al ponerse al día.
+**Resultado esperado:** la renovación válida crea el nuevo cronograma y cierra/enlaza el anterior; el cliente con más de cinco días calendario desde la cuota impaga más antigua queda bloqueado y recupera elegibilidad al ponerse al día. En el cierre de caja, la renovación figura en **Préstamos entregados** por su capital, con el efectivo entregado debajo, y el saldo incorporado aparece como **Saldo anterior pagado con renovación**; el efectivo esperado solo descuenta lo entregado en efectivo, y el administrador la ve en **Préstamos del día**.
 
 **Resultado obtenido:** ________________________________________________________________  
 **Estado:** ☐ No ejecutado ☐ Aprobado ☐ Aprobado con observación ☐ Fallido ☐ Bloqueado  

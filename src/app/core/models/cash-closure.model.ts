@@ -1,3 +1,5 @@
+import { LoanStatus } from './loan.model';
+
 export type CashClosureStatus = 'draft' | 'submitted' | 'validated';
 
 export type CashExpenseCategory = 'fuel' | 'tolls' | 'fares' | 'parking' | 'meals' | 'other';
@@ -35,6 +37,31 @@ export interface CashDayBreakdown {
   loanVoidAmount: number;
   sameDayLoanVoidAmount: number;
   operatingExpenseAmount: number;
+  /**
+   * Balance of the renewed loans carried into the renewals disbursed this day: part of their
+   * capital that never left the box. Renewals voided on the same day are left out.
+   */
+  renewedBalanceAmount: number;
+}
+
+/** One loan disbursement of a collector's cash day, from `public.collector_cash_day_loans`. */
+export interface CashDayLoan {
+  movementId: string;
+  loanId: string | null;
+  customerId: string | null;
+  /** Null when RLS hides the customer. */
+  customerName: string | null;
+  /** It renewed a previous loan and carried that loan's unpaid balance into its principal. */
+  isRenewal: boolean;
+  /** Capital lent: the cash delivered plus the balance carried from the renewed loan. */
+  principalAmount: number;
+  /** Cash that left the box. */
+  cashAmount: number;
+  renewedBalanceAmount: number;
+  /** Voided on its own cash day: still listed, but left out of the day's totals. */
+  voidedSameDay: boolean;
+  loanStatus: LoanStatus | null;
+  occurredAt: string;
 }
 
 export interface CashClosure {
@@ -76,6 +103,8 @@ export interface CollectorCashDay {
   breakdown: CashDayBreakdown;
   closure: CashClosure | null;
   expenses: CashExpense[];
+  /** Populated by `listDay` (admin overview); left empty by `getOwnDay`. */
+  loans: CashDayLoan[];
 }
 
 export interface CashCollectorOption {

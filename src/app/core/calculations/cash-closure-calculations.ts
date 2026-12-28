@@ -1,4 +1,4 @@
-import { CashDayBreakdown } from '../models/cash-closure.model';
+import { CashDayBreakdown, CashDayLoan } from '../models/cash-closure.model';
 import { roundMoney } from './money';
 
 export function emptyCashDayBreakdown(collectorId: string, businessDate: string): CashDayBreakdown {
@@ -18,6 +18,7 @@ export function emptyCashDayBreakdown(collectorId: string, businessDate: string)
     loanVoidAmount: 0,
     sameDayLoanVoidAmount: 0,
     operatingExpenseAmount: 0,
+    renewedBalanceAmount: 0,
   };
 }
 
@@ -59,7 +60,10 @@ export function calculateNetDigitalCollected(breakdown: CashDayBreakdown): numbe
   );
 }
 
-/** Collections of every payment method, net of the voided payments of the day. */
+/**
+ * Payments of every method, net of the voided payments of the day. The closure screens also add
+ * the balances paid off by renewals (see `summarizeCashDay`).
+ */
 export function calculateTotalCollected(breakdown: CashDayBreakdown): number {
   return roundMoney(calculateNetCashCollected(breakdown) + calculateNetDigitalCollected(breakdown));
 }
@@ -82,25 +86,62 @@ export function calculateValidatedDayAdjustment(breakdown: CashDayBreakdown): nu
 }
 
 /**
- * Figures of the cash closure screens for one collector's day. They add up to the expected cash:
- * opening + allowances + net cash collected - net loans disbursed - expenses + adjustment.
+ * Figures of the cash closure screens for one collector's day. Renewals are shown gross, like the
+ * office's sheet: the loans line is the capital lent, and the balance a renewal carried from the
+ * previous loan counts as collected, because the new loan paid that balance off. They add up to
+ * the expected cash:
+ * opening + allowances + net cash collected + renewed balance - loan capital - expenses + adjustment.
+ *
+ * A renewal only delivers its principal minus the carried balance, so
+ * loanCapital = netLoanDisbursement + renewedBalance: the carried balance cancels out and the
+ * expected cash still counts only the cash that entered or left the box. `totalCollected` (every
+ * payment method plus the renewed balance) is higher than the route's "Cobrado" and Analíticas'
+ * collections, which only count payments, on days with a renewal that carried a balance.
  */
 export interface CashDaySummary {
   netCashCollected: number;
   netDigitalCollected: number;
   totalCollected: number;
   netLoanDisbursement: number;
+  renewedBalance: number;
+  loanCapital: number;
   validatedDayAdjustment: number;
   expectedCash: number;
 }
 
 export function summarizeCashDay(breakdown: CashDayBreakdown): CashDaySummary {
+  const netLoanDisbursement = calculateNetLoanDisbursement(breakdown);
+  const renewedBalance = roundMoney(breakdown.renewedBalanceAmount);
+
   return {
     netCashCollected: calculateNetCashCollected(breakdown),
     netDigitalCollected: calculateNetDigitalCollected(breakdown),
-    totalCollected: calculateTotalCollected(breakdown),
-    netLoanDisbursement: calculateNetLoanDisbursement(breakdown),
+    totalCollected: roundMoney(calculateTotalCollected(breakdown) + renewedBalance),
+    netLoanDisbursement,
+    renewedBalance,
+    loanCapital: roundMoney(netLoanDisbursement + renewedBalance),
     validatedDayAdjustment: calculateValidatedDayAdjustment(breakdown),
     expectedCash: calculateExpectedCash(breakdown),
+  };
+}
+
+/** Totals of the day's loans list. Loans voided on their own day are listed but not counted. */
+export interface CashDayLoansTotals {
+  count: number;
+  principal: number;
+  renewedBalance: number;
+  cash: number;
+}
+
+export function summarizeDayLoans(loans: readonly CashDayLoan[]): CashDayLoansTotals {
+  const counted = loans.filter((loan) => !loan.voidedSameDay);
+
+  return {
+    count: counted.length,
+    principal: roundMoney(counted.reduce((total, loan) => total + loan.principalAmount, 0)),
+    renewedBalance: roundMoney(
+      counted.reduce((total, loan) => total + loan.renewedBalanceAmount, 0),
+    ),
+    cash: roundMoney(counted.reduce((total, loan) => total + loan.cashAmount, 0)),
   };
 }
