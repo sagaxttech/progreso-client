@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(54);
+select plan(56);
 
 select set_config(
   'app.test_business_timestamp',
@@ -478,8 +478,8 @@ select throws_ok(
 -- 4. Voiding a renewal reopens the loan it renewed
 -- ------------------------------------------------------------
 
--- Editing a renewal rewrites disbursed_amount to its principal (200); the ledger keeps the 140
--- that actually left the cash box.
+-- Editing a renewal keeps disbursed_amount at the 140 that actually left the cash box, not its
+-- principal of 200: the other 60 is the balance carried from the renewed loan.
 select lives_ok(
   $$
     select * from public.admin_update_loan(
@@ -499,8 +499,34 @@ select results_eq(
       (select l.disbursed_amount from public.loans l where l.id = preview.loan_id)
     from public.admin_void_loan_preview(current_setting('cobranzapro_test.renewal_3')::uuid) preview
   $$,
-  $$ values (140.00::numeric, current_setting('cobranzapro_test.loan_3')::uuid, 60.00::numeric, 200.00::numeric) $$,
-  'The preview of an edited renewal reads the ledger, not disbursed_amount'
+  $$ values (140.00::numeric, current_setting('cobranzapro_test.loan_3')::uuid, 60.00::numeric, 140.00::numeric) $$,
+  'The preview of an edited renewal returns the cash it delivered, not its principal'
+);
+
+-- Before 20261227230101 an edit wrote disbursed_amount = principal, and PROD keeps rows like that.
+-- The preview and the void must keep reading the ledger, so the fixture restores the old value.
+reset role;
+
+select set_config('app.audit_reason', 'Test fixture: disbursed_amount written by the old admin_update_loan', true);
+
+update public.loans
+set disbursed_amount = principal_amount
+where id = current_setting('cobranzapro_test.renewal_3')::uuid;
+
+select set_config('app.audit_reason', '', true);
+
+set local role authenticated;
+set local request.jwt.claim.sub = 'c5000000-0000-0000-0000-000000000001';
+
+select results_eq(
+  $$
+    select
+      preview.reversed_amount,
+      (select l.disbursed_amount from public.loans l where l.id = preview.loan_id)
+    from public.admin_void_loan_preview(current_setting('cobranzapro_test.renewal_3')::uuid) preview
+  $$,
+  $$ values (140.00::numeric, 200.00::numeric) $$,
+  'The preview reads the ledger, not a disbursed_amount that still holds the whole principal'
 );
 
 select results_eq(
@@ -727,7 +753,7 @@ select lives_ok(
       current_setting('cobranzapro_test.today')::date, 'Tasa corregida'
     )
   $$,
-  'The refinancing is edited, which sets its disbursed_amount to the principal'
+  'The refinancing is edited and keeps a disbursed_amount of zero'
 );
 
 select results_eq(
@@ -740,8 +766,33 @@ select results_eq(
       (select l.disbursed_amount from public.loans l where l.id = preview.loan_id)
     from public.admin_void_loan_preview(current_setting('cobranzapro_test.renewal_6')::uuid) preview
   $$,
-  $$ values (0.00::numeric, null::text, null::date, 120.00::numeric, 120.00::numeric) $$,
+  $$ values (0.00::numeric, null::text, null::date, 120.00::numeric, 0.00::numeric) $$,
   'The preview shows no cash to return for a loan the ledger never paid out'
+);
+
+-- Same old data for a refinancing: the void must not invent the 120 of a stale disbursed_amount.
+reset role;
+
+select set_config('app.audit_reason', 'Test fixture: disbursed_amount written by the old admin_update_loan', true);
+
+update public.loans
+set disbursed_amount = principal_amount
+where id = current_setting('cobranzapro_test.renewal_6')::uuid;
+
+select set_config('app.audit_reason', '', true);
+
+set local role authenticated;
+set local request.jwt.claim.sub = 'c5000000-0000-0000-0000-000000000001';
+
+select results_eq(
+  $$
+    select
+      preview.reversed_amount,
+      (select l.disbursed_amount from public.loans l where l.id = preview.loan_id)
+    from public.admin_void_loan_preview(current_setting('cobranzapro_test.renewal_6')::uuid) preview
+  $$,
+  $$ values (0.00::numeric, 120.00::numeric) $$,
+  'The preview returns no cash even when disbursed_amount still holds the whole principal'
 );
 
 select results_eq(

@@ -337,6 +337,14 @@ export class SupabaseCorrectionRequestRepository implements CorrectionRequestRep
         'loans with posted payments cannot be updated',
         'No se puede editar el préstamo mientras tenga pagos vigentes.',
       ],
+      [
+        'principal must be greater than the balance carried from the previous loan',
+        'El capital debe ser mayor que el saldo que pasó del préstamo anterior.',
+      ],
+      [
+        'a renewal without cash disbursement cannot change its principal',
+        'Esta renovación no entregó efectivo, así que no se puede cambiar su capital. Para corregirlo hay que anularla y registrarla de nuevo.',
+      ],
       ['reason must contain', 'El motivo no cumple con la longitud requerida.'],
       [
         'resolution note must contain',

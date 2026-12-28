@@ -33,6 +33,7 @@ function makeBreakdown(partial: Partial<CashDayBreakdown> = {}): CashDayBreakdow
     loanVoidAmount: 0,
     sameDayLoanVoidAmount: 0,
     operatingExpenseAmount: 0,
+    renewedBalanceAmount: 0,
     ...partial,
   };
 }
@@ -66,6 +67,7 @@ const dayA: CollectorCashDay = {
       createdAt: '2026-10-25T18:00:00Z',
     },
   ],
+  loans: [],
 };
 
 const dayB: CollectorCashDay = {
@@ -75,6 +77,7 @@ const dayB: CollectorCashDay = {
   breakdown: makeBreakdown({ collectorId: 'collector-2' }),
   closure: null,
   expenses: [],
+  loans: [],
 };
 
 const submittedClosure: CashClosure = {

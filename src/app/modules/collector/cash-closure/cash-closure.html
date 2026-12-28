@@ -102,11 +102,29 @@
               </dd>
             }
           </div>
+          @if (summary.renewedBalance > 0) {
+            <div>
+              <dt class="text-xs text-surface-500 dark:text-surface-400">
+                Saldo anterior pagado con renovación
+              </dt>
+              <dd class="mt-1 font-semibold text-green-600 dark:text-green-400">
+                {{ summary.renewedBalance | penCurrency }}
+              </dd>
+              <dd class="mt-1 text-xs text-surface-500 dark:text-surface-400">
+                Se descontó del préstamo nuevo: no es efectivo.
+              </dd>
+            </div>
+          }
           <div>
             <dt class="text-xs text-surface-500 dark:text-surface-400">Préstamos entregados</dt>
             <dd class="mt-1 font-semibold text-red-600 dark:text-red-400">
-              − {{ summary.netLoanDisbursement | penCurrency }}
+              − {{ summary.loanCapital | penCurrency }}
             </dd>
+            @if (summary.renewedBalance > 0) {
+              <dd class="mt-1 text-xs text-surface-500 dark:text-surface-400">
+                En efectivo: {{ summary.netLoanDisbursement | penCurrency }}
+              </dd>
+            }
             @if (day.breakdown.sameDayLoanVoidAmount > 0) {
               <dd class="mt-1 text-xs text-surface-500 dark:text-surface-400">
                 Anulados: − {{ day.breakdown.sameDayLoanVoidAmount | penCurrency }}
@@ -147,6 +165,9 @@
         >
           <i class="pi pi-info-circle mr-1" aria-hidden="true"></i>
           Total cobrado hoy (todo medio de pago): {{ summary.totalCollected | penCurrency }}
+          @if (summary.renewedBalance > 0) {
+            (incluye {{ summary.renewedBalance | penCurrency }} pagado con renovación)
+          }
         </p>
       }
     </section>

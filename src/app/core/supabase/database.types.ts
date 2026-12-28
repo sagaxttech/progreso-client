@@ -878,6 +878,7 @@ export type Database = {
           opening_amount: number | null;
           operating_expense_amount: number | null;
           plin_collected_amount: number | null;
+          renewed_balance_amount: number | null;
           same_day_loan_void_amount: number | null;
           same_day_voided_cash_amount: number | null;
           same_day_voided_digital_amount: number | null;
@@ -891,6 +892,39 @@ export type Database = {
             columns: ['collector_id'];
             isOneToOne: false;
             referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      collector_cash_day_loans: {
+        Row: {
+          business_date: string | null;
+          cash_amount: number | null;
+          collector_id: string | null;
+          customer_id: string | null;
+          customer_name: string | null;
+          is_renewal: boolean | null;
+          loan_id: string | null;
+          loan_status: Database['public']['Enums']['loan_status'] | null;
+          movement_id: string | null;
+          occurred_at: string | null;
+          principal_amount: number | null;
+          renewed_balance_amount: number | null;
+          voided_same_day: boolean | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'cash_movements_collector_id_fkey';
+            columns: ['collector_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'cash_movements_loan_id_fkey';
+            columns: ['loan_id'];
+            isOneToOne: false;
+            referencedRelation: 'loans';
             referencedColumns: ['id'];
           },
         ];

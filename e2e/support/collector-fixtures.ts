@@ -293,6 +293,8 @@ const cashDay = {
   same_day_voided_digital_amount: 0,
   loan_void_amount: 100,
   same_day_loan_void_amount: 0,
+  // Renders the renewal line and the "En efectivo" sub-line of the loans with five-digit amounts.
+  renewed_balance_amount: 10281.5,
 };
 
 const reviewedRequest = (id: string, status: string, rejection: string | null) => ({

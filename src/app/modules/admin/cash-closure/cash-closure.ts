@@ -23,6 +23,7 @@ import { TagModule } from 'primeng/tag';
 import {
   calculateExpectedCash,
   summarizeCashDay,
+  summarizeDayLoans,
 } from '../../../core/calculations/cash-closure-calculations';
 import { parseDateValue, toIsoDateLima } from '../../../core/calculations/date-time';
 import { newOperationId } from '../../../core/calculations/operation-id';
@@ -160,6 +161,10 @@ export default class AdminCashClosure {
   protected readonly adjustmentAmount = computed(() =>
     Math.abs(this.daySummary()?.validatedDayAdjustment ?? 0),
   );
+  protected readonly dayLoansTotals = computed(() => {
+    const day = this.store.selectedDay();
+    return day ? summarizeDayLoans(day.loans) : null;
+  });
 
   constructor() {
     void this.store.load();
