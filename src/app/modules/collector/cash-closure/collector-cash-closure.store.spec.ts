@@ -78,6 +78,7 @@ describe('CollectorCashClosureStore', () => {
     getOwnDay: ReturnType<typeof vi.fn<CashClosureRepository['getOwnDay']>>;
     listDay: ReturnType<typeof vi.fn<CashClosureRepository['listDay']>>;
     registerOpening: ReturnType<typeof vi.fn<CashClosureRepository['registerOpening']>>;
+    voidOpening: ReturnType<typeof vi.fn<CashClosureRepository['voidOpening']>>;
     requestExpense: ReturnType<typeof vi.fn<CashClosureRepository['requestExpense']>>;
     registerExpense: ReturnType<typeof vi.fn<CashClosureRepository['registerExpense']>>;
     reviewExpense: ReturnType<typeof vi.fn<CashClosureRepository['reviewExpense']>>;
@@ -94,6 +95,7 @@ describe('CollectorCashClosureStore', () => {
       getOwnDay: vi.fn().mockResolvedValue(day),
       listDay: vi.fn(),
       registerOpening: vi.fn(),
+      voidOpening: vi.fn(),
       requestExpense: vi.fn(),
       registerExpense: vi.fn(),
       reviewExpense: vi.fn(),

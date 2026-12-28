@@ -47,6 +47,13 @@ export function parseDateValue(value: DateValue): Date {
   return DATE_ONLY_PATTERN.test(value) ? new Date(`${value}T12:00:00-05:00`) : new Date(value);
 }
 
+/** Whether a `YYYY-MM-DD` business date is a Sunday, the day the route does not collect. Reads the
+ * calendar date itself, so the browser's timezone cannot move it to Saturday or Monday. */
+export function isSundayDate(isoDate: string): boolean {
+  const [year, month, day] = isoDate.split('-').map(Number);
+  return new Date(Date.UTC(year, month - 1, day)).getUTCDay() === 0;
+}
+
 export type EsDateStyle =
   | 'medium'
   | 'short'

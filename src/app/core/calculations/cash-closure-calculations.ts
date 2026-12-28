@@ -1,4 +1,4 @@
-import { CashDayBreakdown, CashDayLoan } from '../models/cash-closure.model';
+import { CashClosure, CashDayBreakdown, CashDayLoan } from '../models/cash-closure.model';
 import { roundMoney } from './money';
 
 export function emptyCashDayBreakdown(collectorId: string, businessDate: string): CashDayBreakdown {
@@ -48,6 +48,19 @@ export function calculateExpectedCash(breakdown: CashDayBreakdown): number {
 /** Cash collected on the day, without the payments of that day that were voided. */
 export function calculateNetCashCollected(breakdown: CashDayBreakdown): number {
   return roundMoney(breakdown.cashCollectedAmount - breakdown.sameDayVoidedCashAmount);
+}
+
+/**
+ * Delivered minus expected cash, the sign of `cash_closures.difference_amount`. The stored
+ * difference is a snapshot of the submission; until the closure is validated, an opening voided or
+ * an expense approved still changes the expected cash, so the difference is recomputed with it.
+ */
+export function calculateClosureDifference(
+  closure: Pick<CashClosure, 'status' | 'deliveredAmount' | 'differenceAmount'>,
+  expectedCash: number,
+): number {
+  if (closure.status === 'validated') return roundMoney(closure.differenceAmount);
+  return roundMoney(closure.deliveredAmount - expectedCash);
 }
 
 /** Yape, Plin and transfers collected on the day, without the voided payments of that day. */

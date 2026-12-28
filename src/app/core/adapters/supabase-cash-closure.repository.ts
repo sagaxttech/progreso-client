@@ -14,6 +14,7 @@ import {
   ReviewCashExpenseInput,
   SubmitCashClosureInput,
   ValidateCashClosureInput,
+  VoidCashOpeningInput,
 } from '../models/cash-closure.model';
 import { emptyCashDayBreakdown } from '../calculations/cash-closure-calculations';
 import { CashClosureRepository } from '../repositories/cash-closure.repository';
@@ -90,6 +91,18 @@ export class SupabaseCashClosureRepository implements CashClosureRepository {
 
     if (error) {
       throw this.openingError(error);
+    }
+  }
+
+  async voidOpening(input: VoidCashOpeningInput): Promise<void> {
+    const { error } = await this.supabase.rpc('void_cash_opening', {
+      p_collector_id: input.collectorId,
+      p_business_date: input.businessDate,
+      p_reason: input.reason.trim(),
+    });
+
+    if (error) {
+      throw this.voidOpeningError(error);
     }
   }
 
@@ -443,6 +456,46 @@ export class SupabaseCashClosureRepository implements CashClosureRepository {
     }
 
     return this.toAppError(error, 'No se pudo registrar la apertura.');
+  }
+
+  private voidOpeningError(error: unknown): AppError {
+    const message = this.errorMessage(error);
+
+    const operationalError = this.operationalProfileError(message, error);
+    if (operationalError) return operationalError;
+
+    if (
+      message.includes('Required access permission is missing') ||
+      message.includes('Only administrators or supervisors may void an opening float')
+    ) {
+      return new AppError('AUTH_UNAUTHORIZED', 'No tienes permiso para anular aperturas.', error);
+    }
+    if (message.includes('Void reason must contain between 5 and 1000 characters')) {
+      return new AppError(
+        'VALIDATION',
+        'Escribe el motivo de la anulación (entre 5 y 1000 caracteres).',
+        error,
+      );
+    }
+    if (
+      message.includes('Cannot void an opening once the cash closure has been validated') ||
+      message.includes('Cannot register cash movements once the cash closure has been validated')
+    ) {
+      return new AppError(
+        'VALIDATION',
+        'No se puede anular la apertura: el cierre de ese día ya fue validado.',
+        error,
+      );
+    }
+    if (message.includes('No opening float registered for this collector and date')) {
+      return new AppError(
+        'VALIDATION',
+        'Ese día no tiene apertura registrada. Actualiza la pantalla: puede que ya se haya anulado.',
+        error,
+      );
+    }
+
+    return this.toAppError(error, 'No se pudo anular la apertura.');
   }
 
   private expenseError(error: unknown): AppError {

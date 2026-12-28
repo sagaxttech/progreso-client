@@ -37,6 +37,8 @@ const CONTRACT_ACTIONS = [
   'cash_closure_validated',
   'cash_closure_updated',
   'cash_movement_updated',
+  'cash_opening_registered',
+  'cash_opening_voided',
   'expense_requested',
   'expense_approved',
   'expense_rejected',
@@ -141,6 +143,8 @@ describe('audit labels', () => {
       expect(formatAuditValue('baseRole', 'supervisor')).toBe('Supervisor');
       expect(formatAuditValue('category', 'fuel')).toBe('Combustible');
       expect(formatAuditValue('direction', 'outflow')).toBe('Egreso');
+      expect(formatAuditValue('movement_type', 'opening_float')).toBe('Apertura de caja');
+      expect(formatAuditValue('movement_type', 'opening_float_voided')).toBe('Apertura anulada');
       expect(formatAuditValue('request_type', 'void_payment')).toBe('Anulación de pago');
       expect(formatAuditValue('payment_method', 'yape')).toBe('Yape');
       expect(formatAuditValue('status', 'archived', 'loans')).toBe('archived');

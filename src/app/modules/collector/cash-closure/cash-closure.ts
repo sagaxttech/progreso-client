@@ -20,7 +20,10 @@ import { SelectModule } from 'primeng/select';
 import { SkeletonModule } from 'primeng/skeleton';
 import { TagModule } from 'primeng/tag';
 import { ToastModule } from 'primeng/toast';
-import { summarizeCashDay } from '../../../core/calculations/cash-closure-calculations';
+import {
+  calculateClosureDifference,
+  summarizeCashDay,
+} from '../../../core/calculations/cash-closure-calculations';
 import { pageItems } from '../../../core/calculations/loan-detail-filtering';
 import { newOperationId } from '../../../core/calculations/operation-id';
 import { CashExpense, CashExpenseCategory } from '../../../core/models/cash-closure.model';
@@ -100,6 +103,10 @@ export default class CollectorCashClosure {
   protected readonly adjustmentAmount = computed(() =>
     Math.abs(this.daySummary()?.validatedDayAdjustment ?? 0),
   );
+  protected readonly closureDifference = computed(() => {
+    const closure = this.store.day()?.closure;
+    return closure ? calculateClosureDifference(closure, this.store.expectedCash()) : 0;
+  });
   protected readonly filteredExpenses = computed(() => {
     const status = this.expenseStatusFilter();
     const expenses = this.store.day()?.expenses ?? [];

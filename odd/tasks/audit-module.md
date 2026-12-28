@@ -20,7 +20,7 @@ Objetivo: que administración vea en `/admin/auditoria` todo lo que se registra 
   - customers: `customer_created | customer_updated | customer_reassigned | customer_deactivated | customer_reactivated`.
   - loans: `loan_created | loan_renewal_created | loan_updated | loan_renewed | loan_paid | loan_voided | loan_reopened | schedule_updated`.
   - payments: `payment_registered | payment_voided | payment_updated | allocations_updated`.
-  - cash: `cash_closure_created | cash_closure_submitted | cash_closure_validated | cash_closure_updated | cash_movement_updated | expense_requested | expense_approved | expense_rejected | allowance_requested | allowance_approved | allowance_rejected`.
+  - cash: `cash_closure_created | cash_closure_submitted | cash_closure_validated | cash_closure_updated | cash_movement_updated | cash_opening_registered | cash_opening_voided | expense_requested | expense_approved | expense_rejected | allowance_requested | allowance_approved | allowance_rejected`. Las aperturas son los únicos movimientos de caja con evento de alta (`cash_opening_registered`, con los valores con que se registraron); anular una (pasarla a `opening_float_voided`) es `cash_opening_voided` (`20261228015921_void_cash_opening.sql`).
   - requests: `correction_requested | correction_resolved | correction_rejected | correction_updated`.
   - users: `user_created | user_updated | user_deactivated | user_reactivated | user_role_changed | user_pin_reset | user_pin_changed | user_login_failed | user_access_restored`.
   - access: el `action` de `access_control_audit_log` (`role_created | role_updated | role_active_changed | assignment_changed | collector_access_schedule_updated`).
