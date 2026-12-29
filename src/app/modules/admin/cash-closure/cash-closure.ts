@@ -4,6 +4,7 @@ import {
   FormField,
   max,
   maxLength,
+  minLength,
   min,
   required,
   submit,
@@ -60,6 +61,11 @@ interface ExpenseFormModel {
   description: string;
 }
 
+interface OpeningEditFormModel {
+  amount: number;
+  reason: string;
+}
+
 interface RejectFormModel {
   reason: string;
 }
@@ -75,6 +81,7 @@ const emptyExpenseModel = (): ExpenseFormModel => ({
   amount: 0,
   description: '',
 });
+const emptyOpeningEditModel = (amount = 0): OpeningEditFormModel => ({ amount, reason: '' });
 const emptyRejectModel = (): RejectFormModel => ({ reason: '' });
 const emptyValidateModel = (): ValidateFormModel => ({ observation: '' });
 
@@ -117,10 +124,18 @@ export default class AdminCashClosure {
 
   // Opening dialog.
   protected readonly openingDialogVisible = signal(false);
+  protected readonly isEditingOpening = signal(false);
   protected readonly openingModel = signal<OpeningFormModel>(emptyOpeningModel());
   protected readonly openingForm = form(this.openingModel, (path) => {
     min(path.amount, 0.01, { message: 'El monto debe ser mayor que cero.' });
     maxLength(path.notes, 300, { message: 'La nota no puede superar 300 caracteres.' });
+  });
+  protected readonly openingEditModel = signal<OpeningEditFormModel>(emptyOpeningEditModel());
+  protected readonly openingEditForm = form(this.openingEditModel, (path) => {
+    min(path.amount, 0.01, { message: 'El monto debe ser mayor que cero.' });
+    required(path.reason, { message: 'Ingresá el motivo de la corrección.' });
+    minLength(path.reason, 5, { message: 'El motivo debe tener al menos 5 caracteres.' });
+    maxLength(path.reason, 300, { message: 'El motivo no puede superar 300 caracteres.' });
   });
 
   // Void-opening dialog: the opening stops counting in the expected cash but stays audited.
@@ -252,20 +267,57 @@ export default class AdminCashClosure {
     return day.expenses.filter((expense) => expense.status === 'pending').length;
   }
 
+  protected canManageOpening(day: CollectorCashDay): boolean {
+    if (day.closure?.status === 'validated') return false;
+    if (day.breakdown.openingAmount <= 0) return true;
+    return day.closure === null || day.closure.status === 'draft';
+  }
+
   // ----------------------------------------------------------------
   // Opening
   // ----------------------------------------------------------------
 
   protected openOpeningDialog(): void {
+    const day = this.store.selectedDay();
+    if (!day) return;
+
     this.store.clearError();
-    this.openingModel.set(emptyOpeningModel());
-    this.openingForm().reset();
+    const editing = day.breakdown.openingAmount > 0;
+    this.isEditingOpening.set(editing);
+    if (editing) {
+      this.openingEditModel.set(emptyOpeningEditModel(day.breakdown.openingAmount));
+      this.openingEditForm().reset();
+    } else {
+      this.openingModel.set(emptyOpeningModel());
+      this.openingForm().reset();
+    }
     this.openingDialogVisible.set(true);
   }
 
   protected submitOpening(): void {
     const day = this.store.selectedDay();
     if (!day) return;
+
+    if (this.isEditingOpening()) {
+      void submit(this.openingEditForm, async () => {
+        const model = this.openingEditModel();
+        const ok = await this.store.updateOpening({
+          collectorId: day.collectorId,
+          amount: model.amount,
+          reason: model.reason.trim(),
+        });
+
+        if (ok) {
+          this.openingDialogVisible.set(false);
+          this.messageService.add({
+            severity: 'success',
+            summary: 'Apertura actualizada',
+            detail: `Se actualizó para ${day.collectorName}.`,
+          });
+        }
+      });
+      return;
+    }
 
     void submit(this.openingForm, async () => {
       const model = this.openingModel();

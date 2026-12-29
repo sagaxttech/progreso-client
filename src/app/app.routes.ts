@@ -1,6 +1,8 @@
 import { Routes } from '@angular/router';
+import { SupabaseCashClosureRepository } from './core/adapters/supabase-cash-closure.repository';
 import { SupabaseCorrectionRequestRepository } from './core/adapters/supabase-correction-request.repository';
 import { SupabaseAccessControlRepository } from './core/adapters/supabase-access-control.repository';
+import { CASH_CLOSURE_REPOSITORY } from './core/repositories/cash-closure.repository';
 import { CORRECTION_REQUEST_REPOSITORY } from './core/repositories/correction-request.repository';
 import { ACCESS_CONTROL_REPOSITORY } from './core/repositories/access-control.repository';
 import { AccessControlService } from './core/services/access-control.service';
@@ -12,6 +14,7 @@ import {
   publicGuard,
 } from './modules/auth/auth.guard';
 import { CorrectionRequestsStore } from './modules/correction-requests/correction-requests.store';
+import { CashExpenseNotificationsStore } from './modules/admin/cash-closure/cash-expense-notifications.store';
 
 export const routes: Routes = [
   { path: '', redirectTo: 'login', pathMatch: 'full' },
@@ -28,7 +31,12 @@ export const routes: Routes = [
     data: { destroyInjectorsOnLeave: true },
     providers: [
       CorrectionRequestsStore,
+      CashExpenseNotificationsStore,
       AccessControlService,
+      {
+        provide: CASH_CLOSURE_REPOSITORY,
+        useClass: SupabaseCashClosureRepository,
+      },
       {
         provide: CORRECTION_REQUEST_REPOSITORY,
         useClass: SupabaseCorrectionRequestRepository,

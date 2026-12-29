@@ -12,7 +12,7 @@ select set_config(
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(37);
+select plan(49);
 
 -- Anchor every date in this test to the current Lima business date, so the
 -- suite never depends on the wall-clock time it happens to run at (mirrors
@@ -30,7 +30,8 @@ values
   ('96000000-0000-0000-0000-000000000001', 'cash-closure.collector.a@test.local'),
   ('96000000-0000-0000-0000-000000000002', 'cash-closure.admin@test.local'),
   ('96000000-0000-0000-0000-000000000003', 'cash-closure.collector.b@test.local'),
-  ('96000000-0000-0000-0000-000000000004', 'cash-closure.collector.d@test.local');
+  ('96000000-0000-0000-0000-000000000004', 'cash-closure.collector.d@test.local'),
+  ('96000000-0000-0000-0000-000000000005', 'cash-closure.supervisor@test.local');
 
 insert into public.profiles (id, dni, full_name, role, active, must_change_pin)
 values
@@ -43,7 +44,8 @@ values
   -- 20261025140000_cash_closure_operational_profile_guard.sql (a NULL
   -- role used to either silently bypass the check or fall back to the
   -- confusing generic "no tenés permisos" message).
-  ('96000000-0000-0000-0000-000000000004', '96000004', 'Cash Closure Collector D (pending PIN change)', 'collector', true, true);
+  ('96000000-0000-0000-0000-000000000004', '96000004', 'Cash Closure Collector D (pending PIN change)', 'collector', true, true),
+  ('96000000-0000-0000-0000-000000000005', '96000005', 'Cash Closure Supervisor', 'supervisor', true, false);
 
 insert into public.customers (id, document_number, full_name, address, collector_id, created_by, active)
 values
@@ -114,6 +116,24 @@ select ok(
   'Authenticated callers may execute register_cash_opening subject to in-function authorization'
 );
 
+select ok(
+  not has_function_privilege(
+    'anon',
+    'public.update_cash_opening(uuid,date,numeric,text)',
+    'EXECUTE'
+  ),
+  'Anonymous callers cannot execute update_cash_opening'
+);
+
+select ok(
+  has_function_privilege(
+    'authenticated',
+    'public.update_cash_opening(uuid,date,numeric,text)',
+    'EXECUTE'
+  ),
+  'Authenticated callers may execute update_cash_opening subject to in-function authorization'
+);
+
 -- A bare `create view` only grants SELECT to its owner, not to
 -- `authenticated` — regression test for the bug fixed in
 -- 20261025150000_grant_cash_day_breakdown_select.sql (both admin and
@@ -180,6 +200,148 @@ select throws_ok(
   '23505',
   'Opening float has already been registered for this collector and date',
   'A second opening float for the same collector and day is rejected'
+);
+
+reset role;
+set local role authenticated;
+set local request.jwt.claim.sub = '96000000-0000-0000-0000-000000000001'; -- collector A
+
+select throws_ok(
+  $$
+    select * from public.update_cash_opening(
+      '96000000-0000-0000-0000-000000000001',
+      current_setting('cobranzapro_test.today')::date,
+      1200, 'Corrección del monto'
+    )
+  $$,
+  '42501',
+  'Only administrators or supervisors may edit an opening float',
+  'A collector cannot edit an opening float'
+);
+
+reset role;
+set local role authenticated;
+set local request.jwt.claim.sub = '96000000-0000-0000-0000-000000000002'; -- admin
+
+select lives_ok(
+  $$
+    select * from public.register_cash_opening(
+      '96000000-0000-0000-0000-000000000003',
+      current_setting('cobranzapro_test.today')::date,
+      50, 'Apertura del día'
+    )
+  $$,
+  'Admin registers an opening float for collector B'
+);
+
+reset role;
+
+select throws_ok(
+  $$
+    insert into public.cash_movements (
+      collector_id, direction, movement_type, amount, business_date, created_by
+    )
+    values (
+      '96000000-0000-0000-0000-000000000003',
+      'inflow'::public.cash_direction,
+      'opening_float',
+      1,
+      current_setting('cobranzapro_test.today')::date,
+      '96000000-0000-0000-0000-000000000002'
+    )
+  $$,
+  '23505',
+  'duplicate key value violates unique constraint "cash_movements_opening_float_unique_idx"',
+  'The database prevents duplicate opening floats for one collector and day'
+);
+
+set local role authenticated;
+set local request.jwt.claim.sub = '96000000-0000-0000-0000-000000000002'; -- admin
+
+select lives_ok(
+  $$
+    select * from public.update_cash_opening(
+      '96000000-0000-0000-0000-000000000003',
+      current_setting('cobranzapro_test.today')::date,
+      75, 'Corrección del monto'
+    )
+  $$,
+  'Admin edits the opening float before the closure is submitted'
+);
+
+reset role;
+set local role authenticated;
+set local request.jwt.claim.sub = '96000000-0000-0000-0000-000000000005'; -- supervisor
+
+select lives_ok(
+  $$
+    select * from public.update_cash_opening(
+      '96000000-0000-0000-0000-000000000003',
+      current_setting('cobranzapro_test.today')::date,
+      80, 'Ajuste de supervisor'
+    )
+  $$,
+  'Supervisor edits the opening float before the closure is submitted'
+);
+
+reset role;
+
+select is(
+  (
+    select cbd.opening_amount
+    from public.collector_cash_day_breakdown cbd
+    where cbd.collector_id = '96000000-0000-0000-0000-000000000003'
+      and cbd.business_date = current_setting('cobranzapro_test.today')::date
+  ),
+  80.00::numeric,
+  'The edited opening float amount appears in the cash day breakdown'
+);
+
+select is(
+  (
+    select al.reason
+    from private.audit_log al
+    where al.table_name = 'cash_movements'
+      and al.row_id = (
+        select cm.id
+        from public.cash_movements cm
+        where cm.collector_id = '96000000-0000-0000-0000-000000000003'
+          and cm.business_date = current_setting('cobranzapro_test.today')::date
+          and cm.movement_type = 'opening_float'
+      )
+    order by al.id desc
+    limit 1
+  ),
+  'Ajuste de supervisor',
+  'The opening edit reason is recorded in the audit log'
+);
+
+select results_eq(
+  $$
+    select
+      al.actor_user_id,
+      (al.old_data ->> 'amount')::numeric,
+      (al.new_data ->> 'amount')::numeric
+    from private.audit_log al
+    where al.table_name = 'cash_movements'
+      and al.row_id = (
+        select cm.id
+        from public.cash_movements cm
+        where cm.collector_id = '96000000-0000-0000-0000-000000000003'
+          and cm.business_date = current_setting('cobranzapro_test.today')::date
+          and cm.movement_type = 'opening_float'
+      )
+    order by al.id desc
+    limit 1
+  $$,
+  $$
+    values (
+      '96000000-0000-0000-0000-000000000005'::uuid,
+      75.00::numeric,
+      80.00::numeric
+    )
+  $$,
+  'The opening edit audit includes its actor and before/after amounts'
 );
 
 -- ------------------------------------------------------------
@@ -529,6 +691,24 @@ select results_eq(
   'The closure records a 100 surplus and stays submitted until validated'
 );
 
+set local role authenticated;
+set local request.jwt.claim.sub = '96000000-0000-0000-0000-000000000002'; -- admin
+
+select throws_ok(
+  $$
+    select * from public.update_cash_opening(
+      '96000000-0000-0000-0000-000000000001',
+      current_setting('cobranzapro_test.today')::date,
+      1050, 'Corrección tardía'
+    )
+  $$,
+  '22023',
+  'Opening float cannot be edited after cash closure submission',
+  'An opening float cannot be edited after the collector submits the closure'
+);
+
+reset role;
+
 -- ------------------------------------------------------------
 -- 9. Admin validates the closure
 -- ------------------------------------------------------------
@@ -561,6 +741,24 @@ select results_eq(
   array['validated'::public.cash_closure_status],
   'The closure is now validated'
 );
+
+set local role authenticated;
+set local request.jwt.claim.sub = '96000000-0000-0000-0000-000000000002'; -- admin
+
+select throws_ok(
+  $$
+    select * from public.update_cash_opening(
+      '96000000-0000-0000-0000-000000000001',
+      current_setting('cobranzapro_test.today')::date,
+      1050, 'Corrección tardía'
+    )
+  $$,
+  '22023',
+  'Opening float cannot be edited after cash closure submission',
+  'An opening float cannot be edited after the closure is validated'
+);
+
+reset role;
 
 -- ------------------------------------------------------------
 -- 10. Once validated, no further cash movements can be registered that day

@@ -1,6 +1,8 @@
 import { InjectionToken } from '@angular/core';
 import {
   CashClosure,
+  CashExpenseChange,
+  CashExpenseRealtimeStatus,
   CashCollectorOption,
   CashExpense,
   CollectorCashDay,
@@ -9,6 +11,7 @@ import {
   RequestCashExpenseInput,
   ReviewCashExpenseInput,
   SubmitCashClosureInput,
+  UpdateCashOpeningInput,
   ValidateCashClosureInput,
   VoidCashOpeningInput,
 } from '../models/cash-closure.model';
@@ -22,9 +25,17 @@ export interface CashClosureRepository {
   /** Every collector's day for the given date (admin/supervisor overview). */
   listDay(businessDate: string): Promise<CollectorCashDay[]>;
 
+  countPendingExpenses(): Promise<number>;
+  subscribeToExpenseChanges(
+    userId: string,
+    onChange: (change: CashExpenseChange) => void,
+    onStatus?: (status: CashExpenseRealtimeStatus) => void,
+  ): () => void;
+
   registerOpening(input: RegisterCashOpeningInput): Promise<void>;
   /** Back office only: the opening stops counting in the expected cash and can be registered again. */
   voidOpening(input: VoidCashOpeningInput): Promise<void>;
+  updateOpening(input: UpdateCashOpeningInput): Promise<void>;
 
   requestExpense(input: RequestCashExpenseInput): Promise<CashExpense>;
   /** Back office only: the expense is approved at once and lowers the expected cash. */

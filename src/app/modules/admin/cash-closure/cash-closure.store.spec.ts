@@ -1,6 +1,8 @@
 import { TestBed } from '@angular/core/testing';
+import { Subject } from 'rxjs';
 import { AppError } from '../../../core/errors/app-error';
 import {
+  CashExpenseChange,
   CashClosure,
   CashDayBreakdown,
   CollectorCashDay,
@@ -10,6 +12,7 @@ import {
   CashClosureRepository,
 } from '../../../core/repositories/cash-closure.repository';
 import { CashClosureStore } from './cash-closure.store';
+import { CashExpenseNotificationsStore } from './cash-expense-notifications.store';
 
 // Drains every pending promise reaction, so a pending or stale response has had its chance to land.
 function settle(): Promise<void> {
@@ -96,12 +99,14 @@ const submittedClosure: CashClosure = {
 
 describe('CashClosureStore', () => {
   let store: CashClosureStore;
+  let expenseChanges: Subject<CashExpenseChange>;
   let repository: {
     listActiveCollectors: ReturnType<typeof vi.fn<CashClosureRepository['listActiveCollectors']>>;
     getOwnDay: ReturnType<typeof vi.fn<CashClosureRepository['getOwnDay']>>;
     listDay: ReturnType<typeof vi.fn<CashClosureRepository['listDay']>>;
     registerOpening: ReturnType<typeof vi.fn<CashClosureRepository['registerOpening']>>;
     voidOpening: ReturnType<typeof vi.fn<CashClosureRepository['voidOpening']>>;
+    updateOpening: ReturnType<typeof vi.fn<CashClosureRepository['updateOpening']>>;
     requestExpense: ReturnType<typeof vi.fn<CashClosureRepository['requestExpense']>>;
     registerExpense: ReturnType<typeof vi.fn<CashClosureRepository['registerExpense']>>;
     reviewExpense: ReturnType<typeof vi.fn<CashClosureRepository['reviewExpense']>>;
@@ -110,12 +115,14 @@ describe('CashClosureStore', () => {
   };
 
   beforeEach(() => {
+    expenseChanges = new Subject<CashExpenseChange>();
     repository = {
       listActiveCollectors: vi.fn(),
       getOwnDay: vi.fn(),
       listDay: vi.fn().mockResolvedValue([dayA, dayB]),
       registerOpening: vi.fn(),
       voidOpening: vi.fn(),
+      updateOpening: vi.fn(),
       requestExpense: vi.fn(),
       registerExpense: vi.fn(),
       reviewExpense: vi.fn(),
@@ -123,7 +130,11 @@ describe('CashClosureStore', () => {
       validateClosure: vi.fn(),
     };
     TestBed.configureTestingModule({
-      providers: [CashClosureStore, { provide: CASH_CLOSURE_REPOSITORY, useValue: repository }],
+      providers: [
+        CashClosureStore,
+        { provide: CashExpenseNotificationsStore, useValue: { changes$: expenseChanges } },
+        { provide: CASH_CLOSURE_REPOSITORY, useValue: repository },
+      ],
     });
     store = TestBed.inject(CashClosureStore);
   });
@@ -142,6 +153,22 @@ describe('CashClosureStore', () => {
   it('counts pending expenses across every collector', async () => {
     await store.load();
     expect(store.pendingExpenseCount()).toBe(1);
+  });
+
+  it('reloads the selected business date when an expense changes in realtime', async () => {
+    await store.load();
+    repository.listDay.mockResolvedValueOnce([dayB]);
+
+    expenseChanges.next({
+      eventType: 'INSERT',
+      businessDate: store.businessDate(),
+      status: 'pending',
+    });
+
+    await vi.waitFor(() => {
+      expect(repository.listDay).toHaveBeenCalledTimes(2);
+      expect(store.days()).toEqual([dayB]);
+    });
   });
 
   it('switches the selected collector', async () => {
@@ -289,6 +316,33 @@ describe('CashClosureStore', () => {
     );
   });
 
+  it('updates an opening float for the selected date and reloads', async () => {
+    const updatedDayB: CollectorCashDay = {
+      ...dayB,
+      breakdown: makeBreakdown({ collectorId: 'collector-2', openingAmount: 750 }),
+    };
+    repository.updateOpening.mockResolvedValue(undefined);
+    store.setBusinessDate('2026-10-24');
+    await settle();
+    repository.listDay.mockResolvedValueOnce([dayA, updatedDayB]);
+
+    const result = await store.updateOpening({
+      collectorId: 'collector-2',
+      amount: 750,
+      reason: 'Corrección por digitación',
+    });
+
+    expect(result).toBe(true);
+    expect(repository.updateOpening).toHaveBeenCalledWith({
+      collectorId: 'collector-2',
+      amount: 750,
+      reason: 'Corrección por digitación',
+      businessDate: '2026-10-24',
+    });
+    expect(repository.listDay).toHaveBeenLastCalledWith('2026-10-24');
+    expect(store.days()).toEqual([dayA, updatedDayB]);
+  });
+
   it('reviews (approves) an expense and reloads', async () => {
     const reviewedDayA: CollectorCashDay = {
       ...dayA,
@@ -390,6 +444,16 @@ describe('CashClosureStore', () => {
       message: 'La apertura se registró, pero no se pudo actualizar la información.',
     },
     {
+      action: 'updateOpening',
+      write: (target: CashClosureStore) =>
+        target.updateOpening({
+          collectorId: 'collector-2',
+          amount: 500,
+          reason: 'Corrección de apertura',
+        }),
+      message: 'La apertura se actualizó, pero no se pudo actualizar la información.',
+    },
+    {
       action: 'voidOpening',
       write: (target: CashClosureStore) =>
         target.voidOpening({ collectorId: 'collector-1', reason: 'Apertura registrada por error' }),
@@ -421,6 +485,7 @@ describe('CashClosureStore', () => {
     repository.registerOpening.mockResolvedValue(undefined);
     repository.voidOpening.mockResolvedValue(undefined);
     repository.registerExpense.mockResolvedValue(undefined);
+    repository.updateOpening.mockResolvedValue(undefined);
     repository.reviewExpense.mockResolvedValue(undefined);
     repository.validateClosure.mockResolvedValue(undefined);
     repository.listDay.mockRejectedValue(

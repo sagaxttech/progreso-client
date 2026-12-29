@@ -1,4 +1,5 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { calculateExpectedCash } from '../../../core/calculations/cash-closure-calculations';
 import { currentLimaDate } from '../../../core/calculations/date-time';
 import { AppError } from '../../../core/errors/app-error';
@@ -8,17 +9,20 @@ import {
   RegisterCashOpeningInput,
   ReviewCashExpenseInput,
   VoidCashOpeningInput,
+  UpdateCashOpeningInput,
 } from '../../../core/models/cash-closure.model';
 import { CASH_CLOSURE_REPOSITORY } from '../../../core/repositories/cash-closure.repository';
+import { CashExpenseNotificationsStore } from './cash-expense-notifications.store';
 
 /**
  * Admin/supervisor overview of every active collector's cash closure for a given business date:
- * register opening float and operating expenses, review expense requests, and validate submitted
+ * register or correct opening floats and operating expenses, review requests, and validate submitted
  * closures.
  */
 @Injectable()
 export class CashClosureStore {
   private readonly repository = inject(CASH_CLOSURE_REPOSITORY);
+  private readonly expenseNotifications = inject(CashExpenseNotificationsStore);
   private loadRequestSequence = 0;
 
   readonly businessDate = signal(currentLimaDate());
@@ -42,6 +46,12 @@ export class CashClosureStore {
       0,
     ),
   );
+
+  constructor() {
+    this.expenseNotifications.changes$.pipe(takeUntilDestroyed()).subscribe((change) => {
+      if (change.businessDate === this.businessDate()) void this.load();
+    });
+  }
 
   async load(): Promise<void> {
     const requestSequence = ++this.loadRequestSequence;
@@ -77,6 +87,13 @@ export class CashClosureStore {
     return this.mutate(
       () => this.repository.registerOpening({ ...input, businessDate: this.businessDate() }),
       'La apertura se registró, pero no se pudo actualizar la información.',
+    );
+  }
+
+  async updateOpening(input: Omit<UpdateCashOpeningInput, 'businessDate'>): Promise<boolean> {
+    return this.mutate(
+      () => this.repository.updateOpening({ ...input, businessDate: this.businessDate() }),
+      'La apertura se actualizó, pero no se pudo actualizar la información.',
     );
   }
 

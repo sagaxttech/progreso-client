@@ -17,6 +17,7 @@ import { Popover, PopoverModule } from 'primeng/popover';
 import { TooltipModule } from 'primeng/tooltip';
 
 import { ThemeService } from '../../core/services/theme.service';
+import { AccessControlService } from '../../core/services/access-control.service';
 
 import {
   CorrectionRequest,
@@ -28,6 +29,7 @@ import { AuthService } from '../../modules/auth/auth.service';
 import {
   CorrectionRequestsStore
 } from '../../modules/correction-requests/correction-requests.store';
+import { CashExpenseNotificationsStore } from '../../modules/admin/cash-closure/cash-expense-notifications.store';
 
 import { EsDate } from '../../shared/pipes/es-date';
 
@@ -50,6 +52,9 @@ export class Topbar implements OnInit, OnDestroy {
 
   protected readonly correctionRequestsStore =
     inject(CorrectionRequestsStore);
+  protected readonly cashExpenseNotificationsStore =
+    inject(CashExpenseNotificationsStore);
+  private readonly accessControl = inject(AccessControlService);
 
   private readonly document = inject(DOCUMENT);
   private readonly messageService = inject(MessageService);
@@ -60,14 +65,23 @@ export class Topbar implements OnInit, OnDestroy {
   private readonly refreshWhenVisible = () => {
     if (this.document.visibilityState === 'visible') {
       void this.correctionRequestsStore.reconcileNotificationsOnVisibility();
+      void this.cashExpenseNotificationsStore.reconcileNotificationsOnVisibility();
     }
   };
+
+  private readonly pendingBackofficeCount = computed(
+    () =>
+      this.correctionRequestsStore.pendingCount() +
+      (this.accessControl.can('cash_closure.view')
+        ? this.cashExpenseNotificationsStore.pendingCount()
+        : 0),
+  );
 
   // CONTADOR DE NOTIFICACIONES
   protected readonly notificationCount = computed(() =>
     this.authService.isCollector()
       ? this.correctionRequestsStore.unreadCount()
-      : this.correctionRequestsStore.pendingCount()
+      : this.pendingBackofficeCount()
   );
 
   // LISTADO DE NOTIFICACIONES
@@ -88,7 +102,7 @@ export class Topbar implements OnInit, OnDestroy {
   protected readonly notificationDescription = computed(() =>
     this.authService.isCollector()
       ? `${this.correctionRequestsStore.unreadCount()} respuestas sin leer`
-      : `${this.correctionRequestsStore.pendingCount()} por revisar`
+      : `${this.pendingBackofficeCount()} por revisar`
   );
 
   constructor() {
@@ -127,6 +141,26 @@ export class Topbar implements OnInit, OnDestroy {
         });
       }
     });
+
+    this.cashExpenseNotificationsStore.changes$.pipe(takeUntilDestroyed()).subscribe((change) => {
+      if (change.eventType !== 'INSERT' || change.status !== 'pending') return;
+
+      this.messageService.add({
+        severity: 'info',
+        summary: 'Nuevo gasto pendiente',
+        detail: 'Un cobrador envió un gasto operativo para revisar.',
+        life: 5000,
+      });
+    });
+
+    this.cashExpenseNotificationsStore.errors$.pipe(takeUntilDestroyed()).subscribe((detail) => {
+      this.messageService.add({
+        severity: 'error',
+        summary: 'No se pudieron actualizar los gastos pendientes',
+        detail,
+        life: 6000,
+      });
+    });
   }
 
   ngOnInit(): void {
@@ -140,6 +174,9 @@ export class Topbar implements OnInit, OnDestroy {
       profile.id,
       profile.role
     );
+    if (profile.role !== 'collector') {
+      void this.cashExpenseNotificationsStore.initializeNotifications(profile.id);
+    }
 
     this.document.addEventListener(
       'visibilitychange',
@@ -154,6 +191,7 @@ export class Topbar implements OnInit, OnDestroy {
     );
 
     this.correctionRequestsStore.disconnectNotifications();
+    this.cashExpenseNotificationsStore.disconnectNotifications();
   }
 
   protected canUseNotifications(): boolean {
