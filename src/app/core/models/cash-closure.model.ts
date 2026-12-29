@@ -6,6 +6,14 @@ export type CashExpenseCategory = 'fuel' | 'tolls' | 'fares' | 'parking' | 'meal
 
 export type CashExpenseStatus = 'pending' | 'approved' | 'rejected';
 
+export type CashExpenseRealtimeStatus = 'SUBSCRIBED' | 'CHANNEL_ERROR' | 'TIMED_OUT' | 'CLOSED';
+
+export interface CashExpenseChange {
+  eventType: 'INSERT' | 'UPDATE';
+  businessDate: string;
+  status: CashExpenseStatus;
+}
+
 /**
  * Per collector, per business-date aggregate of `cash_movements`, mirroring
  * `public.collector_cash_day_breakdown`. All amounts are always >= 0; signs
@@ -117,6 +125,13 @@ export interface RegisterCashOpeningInput {
   businessDate: string;
   amount: number;
   notes: string;
+}
+
+export interface UpdateCashOpeningInput {
+  collectorId: string;
+  businessDate: string;
+  amount: number;
+  reason: string;
 }
 
 /**

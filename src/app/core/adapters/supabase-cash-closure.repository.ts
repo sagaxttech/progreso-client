@@ -6,6 +6,8 @@ import {
   CashCollectorOption,
   CashDayBreakdown,
   CashDayLoan,
+  CashExpenseChange,
+  CashExpenseRealtimeStatus,
   CashExpense,
   CollectorCashDay,
   RegisterCashExpenseInput,
@@ -13,6 +15,7 @@ import {
   RequestCashExpenseInput,
   ReviewCashExpenseInput,
   SubmitCashClosureInput,
+  UpdateCashOpeningInput,
   ValidateCashClosureInput,
   VoidCashOpeningInput,
 } from '../models/cash-closure.model';
@@ -81,6 +84,46 @@ export class SupabaseCashClosureRepository implements CashClosureRepository {
     });
   }
 
+  async countPendingExpenses(): Promise<number> {
+    const { count, error } = await this.supabase
+      .from('cash_expenses')
+      .select('id', { count: 'exact', head: true })
+      .eq('status', 'pending');
+
+    if (error) {
+      throw this.toAppError(error, 'No se pudieron cargar los gastos pendientes.');
+    }
+
+    return count ?? 0;
+  }
+
+  subscribeToExpenseChanges(
+    userId: string,
+    onChange: (change: CashExpenseChange) => void,
+    onStatus?: (status: CashExpenseRealtimeStatus) => void,
+  ): () => void {
+    const channel = this.supabase.channel(`cash-expenses:${userId}`);
+
+    channel
+      .on<ExpenseRow>(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'cash_expenses' },
+        (payload) => {
+          if (payload.eventType === 'DELETE') return;
+          onChange({
+            eventType: payload.eventType,
+            businessDate: payload.new.business_date,
+            status: payload.new.status,
+          });
+        },
+      )
+      .subscribe((status) => onStatus?.(status));
+
+    return () => {
+      void this.supabase.removeChannel(channel);
+    };
+  }
+
   async registerOpening(input: RegisterCashOpeningInput): Promise<void> {
     const { error } = await this.supabase.rpc('register_cash_opening', {
       p_collector_id: input.collectorId,
@@ -91,6 +134,19 @@ export class SupabaseCashClosureRepository implements CashClosureRepository {
 
     if (error) {
       throw this.openingError(error);
+    }
+  }
+
+  async updateOpening(input: UpdateCashOpeningInput): Promise<void> {
+    const { error } = await this.supabase.rpc('update_cash_opening', {
+      p_collector_id: input.collectorId,
+      p_business_date: input.businessDate,
+      p_amount: input.amount,
+      p_reason: input.reason.trim(),
+    });
+
+    if (error) {
+      throw this.openingEditError(error);
     }
   }
 
@@ -456,6 +512,60 @@ export class SupabaseCashClosureRepository implements CashClosureRepository {
     }
 
     return this.toAppError(error, 'No se pudo registrar la apertura.');
+  }
+
+  private openingEditError(error: unknown): AppError {
+    const message = this.errorMessage(error);
+
+    const operationalError = this.operationalProfileError(message, error);
+    if (operationalError) return operationalError;
+
+    if (message.includes('Only administrators or supervisors may edit an opening float')) {
+      return new AppError(
+        'AUTH_UNAUTHORIZED',
+        'Solo un administrador o supervisor puede editar la apertura.',
+        error,
+      );
+    }
+    if (message.includes('Opening float cannot be edited after cash closure submission')) {
+      return new AppError(
+        'VALIDATION',
+        'La apertura solo puede editarse antes de enviar el cierre del cobrador.',
+        error,
+      );
+    }
+    if (message.includes('Required access permission is missing')) {
+      return new AppError(
+        'AUTH_UNAUTHORIZED',
+        'No tenés permiso para editar aperturas de caja.',
+        error,
+      );
+    }
+    if (message.includes('Opening float was not found for this collector and date')) {
+      return new AppError(
+        'VALIDATION',
+        'No se encontró una apertura registrada para este cobrador y fecha.',
+        error,
+      );
+    }
+    if (message.includes('Opening correction reason must contain')) {
+      return new AppError(
+        'VALIDATION',
+        'Ingresá un motivo de corrección de entre 5 y 300 caracteres.',
+        error,
+      );
+    }
+    if (message.includes('Opening float amount must be greater than zero')) {
+      return new AppError('VALIDATION', 'El monto de apertura debe ser mayor que cero.', error);
+    }
+    if (message.includes('Opening float amount may contain at most two decimals')) {
+      return new AppError('VALIDATION', 'El monto admite como máximo dos decimales.', error);
+    }
+    if (message.includes('Future opening floats are not allowed')) {
+      return new AppError('VALIDATION', 'No se puede editar una apertura con fecha futura.', error);
+    }
+
+    return this.toAppError(error, 'No se pudo actualizar la apertura.');
   }
 
   private voidOpeningError(error: unknown): AppError {

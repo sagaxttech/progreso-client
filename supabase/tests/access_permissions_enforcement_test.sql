@@ -54,6 +54,7 @@ select is(
      ('public.admin_prepare_collector_pin_reset(uuid,text)'),
      ('public.admin_daily_control_report(date,uuid)'),
      ('public.register_cash_opening(uuid,date,numeric,text)'),
+     ('public.update_cash_opening(uuid,date,numeric,text)'),
      ('public.validate_cash_closure(uuid,text)'),
      ('public.review_cash_expense(uuid,boolean,text)'),
      ('public.review_cash_allowance_request(uuid,boolean,text)'),
@@ -66,8 +67,8 @@ select is(
    ) as protected(signature)
    join pg_proc p on p.oid = to_regprocedure(protected.signature)
    where p.prosrc ~ 'private\.require_(back_office_permission|back_office_any_permission|admin_permission)'),
-  28::bigint,
-  'All 28 administrative RPCs enforce an access permission before their original body'
+  29::bigint,
+  'All 29 administrative RPCs enforce an access permission before their original body'
 );
 
 select ok(

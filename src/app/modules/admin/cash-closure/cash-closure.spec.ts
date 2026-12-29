@@ -299,3 +299,113 @@ describe('AdminCashClosure opening void', () => {
     expect(page.isSundayBusinessDate()).toBe(false);
   });
 });
+
+describe('AdminCashClosure opening dialog', () => {
+  function createPage(openingAmount: number, status?: CashClosure['status']) {
+    const businessDate = '2026-12-29';
+    const day: CollectorCashDay = {
+      collectorId: 'collector-1',
+      collectorName: 'Collector One',
+      businessDate,
+      breakdown: { ...emptyCashDayBreakdown('collector-1', businessDate), openingAmount },
+      closure: status
+        ? {
+            id: 'closure-1',
+            collectorId: 'collector-1',
+            businessDate,
+            expectedAmount: openingAmount,
+            deliveredAmount: openingAmount,
+            differenceAmount: 0,
+            status,
+            observation: null,
+            submittedAt: status === 'draft' ? null : '2026-12-29T18:00:00Z',
+            validatedAt: status === 'validated' ? '2026-12-29T19:00:00Z' : null,
+            validatedBy: status === 'validated' ? 'admin-1' : null,
+          }
+        : null,
+      expenses: [],
+      loans: [],
+    };
+    const store = {
+      businessDate: signal(businessDate),
+      days: signal([day]),
+      selectedDay: signal(day),
+      selectedCollectorId: signal(day.collectorId),
+      selectedExpectedCash: signal(openingAmount),
+      loading: signal(false),
+      saving: signal(false),
+      error: signal<string | null>(null),
+      load: vi.fn(),
+      clearError: vi.fn(),
+      updateOpening: vi.fn<CashClosureStore['updateOpening']>().mockResolvedValue(true),
+    };
+    TestBed.configureTestingModule({
+      imports: [AdminCashClosure],
+      providers: [
+        MessageService,
+        { provide: CashClosureStore, useValue: store },
+        { provide: AccessControlService, useValue: { can: () => true } },
+      ],
+    });
+
+    return { fixture: TestBed.createComponent(AdminCashClosure), store };
+  }
+
+  async function openDialog(fixture: ReturnType<typeof createPage>['fixture'], label: string) {
+    await fixture.whenStable();
+    const root: HTMLElement = fixture.nativeElement;
+    const button = [...root.querySelectorAll<HTMLButtonElement>('button')].find((element) =>
+      element.textContent?.includes(label),
+    );
+    expect(button).toBeDefined();
+    button?.click();
+    await fixture.whenStable();
+
+    const saveButton = root.querySelector<HTMLButtonElement>('button[type="submit"]');
+    expect(saveButton).not.toBeNull();
+    return saveButton!;
+  }
+
+  it('prefills and saves a valid correction to an existing opening', async () => {
+    const { fixture, store } = createPage(500);
+    const saveButton = await openDialog(fixture, 'Editar apertura');
+
+    expect(fixture.componentInstance['openingEditModel']().amount).toBe(500);
+    expect(saveButton.disabled).toBe(true);
+    fixture.componentInstance['openingEditModel'].set({
+      amount: 700,
+      reason: 'Correction reason',
+    });
+    await fixture.whenStable();
+    expect(saveButton.disabled).toBe(false);
+
+    saveButton.click();
+    await fixture.whenStable();
+    expect(store.updateOpening).toHaveBeenCalledExactlyOnceWith({
+      collectorId: 'collector-1',
+      amount: 700,
+      reason: 'Correction reason',
+    });
+    expect(fixture.componentInstance['openingDialogVisible']()).toBe(false);
+  });
+
+  it('keeps registration disabled until its amount is valid', async () => {
+    const { fixture } = createPage(0);
+    const saveButton = await openDialog(fixture, 'Registrar apertura');
+    expect(saveButton.disabled).toBe(true);
+
+    fixture.componentInstance['openingModel'].set({ amount: 50, notes: '' });
+    await fixture.whenStable();
+    expect(saveButton.disabled).toBe(false);
+  });
+
+  it.each(['submitted', 'validated'] as const)(
+    'hides editing an opening when the closure is %s',
+    async (status) => {
+      const { fixture } = createPage(500, status);
+      await fixture.whenStable();
+      const root: HTMLElement = fixture.nativeElement;
+      expect(root.textContent).not.toContain('Editar apertura');
+    },
+  );
+});
