@@ -175,8 +175,7 @@ export default class ClientDetail implements OnChanges {
   protected readonly loadingRows = [1, 2, 3];
   protected readonly paymentMethodOptions: Array<{ label: string; value: LoanPaymentMethod }> = [
     { label: 'Efectivo', value: 'cash' },
-    { label: 'Yape', value: 'yape' },
-    { label: 'Plin', value: 'plin' },
+    { label: 'Yape Company', value: 'yape' },
     { label: 'Transferencia', value: 'transfer' },
   ];
 
@@ -852,7 +851,7 @@ export default class ClientDetail implements OnChanges {
   paymentMethodLabel(method: string): string {
     const labels: Record<string, string> = {
       cash: 'Efectivo',
-      yape: 'Yape',
+      yape: 'Yape Company',
       plin: 'Plin',
       transfer: 'Transferencia',
     };

@@ -195,8 +195,7 @@ export default class LoanDetailPage implements OnChanges {
   protected readonly editReasonOptions = LOAN_EDIT_REASON_OPTIONS;
   protected readonly paymentMethodOptions: Array<{ label: string; value: LoanPaymentMethod }> = [
     { label: 'Efectivo', value: 'cash' },
-    { label: 'Yape', value: 'yape' },
-    { label: 'Plin', value: 'plin' },
+    { label: 'Yape Company', value: 'yape' },
     { label: 'Transferencia', value: 'transfer' },
   ];
   protected readonly voidPaymentReasonOptions = PAYMENT_VOID_REASON_OPTIONS;
@@ -983,7 +982,7 @@ export default class LoanDetailPage implements OnChanges {
   protected paymentMethodLabel(method: string): string {
     const labels: Record<string, string> = {
       cash: 'Efectivo',
-      yape: 'Yape',
+      yape: 'Yape Company',
       plin: 'Plin',
       transfer: 'Transferencia',
     };

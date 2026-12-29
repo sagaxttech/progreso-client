@@ -146,7 +146,7 @@ describe('audit labels', () => {
       expect(formatAuditValue('movement_type', 'opening_float')).toBe('Apertura de caja');
       expect(formatAuditValue('movement_type', 'opening_float_voided')).toBe('Apertura anulada');
       expect(formatAuditValue('request_type', 'void_payment')).toBe('Anulación de pago');
-      expect(formatAuditValue('payment_method', 'yape')).toBe('Yape');
+      expect(formatAuditValue('payment_method', 'yape')).toBe('Yape Company');
       expect(formatAuditValue('status', 'archived', 'loans')).toBe('archived');
     });
 

@@ -252,7 +252,7 @@ const REQUEST_TYPE_LABELS: Record<Enums['correction_request_type'], string> = {
 
 const PAYMENT_METHOD_LABELS: Labels = {
   cash: 'Efectivo',
-  yape: 'Yape',
+  yape: 'Yape Company',
   plin: 'Plin',
   transfer: 'Transferencia',
 };
