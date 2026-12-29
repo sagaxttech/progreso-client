@@ -12,7 +12,7 @@ import { SupabaseCashClosureRepository } from './supabase-cash-closure.repositor
  *  y que se resuelve en `result` en el momento en que se utiliza `await`. Esto evita tener que definir de forma fija cuántas llamadas a `.eq()` realiza cada consulta (lo cual depende de si existe
  *  o no un filtro `collectorId`). */
 
-function chain(result: { data: unknown; error: unknown }) {
+function chain(result: { data: unknown; error: unknown; count?: number | null }) {
   const node: Record<string, unknown> = {};
   node['select'] = vi.fn(() => node);
   node['eq'] = vi.fn(() => node);
@@ -25,14 +25,25 @@ describe('SupabaseCashClosureRepository', () => {
   const from = vi.fn<(table: string) => unknown>();
   const rpc = vi.fn();
   const getUser = vi.fn();
+  const channelOn = vi.fn();
+  const channelSubscribe = vi.fn();
+  const removeChannel = vi.fn().mockResolvedValue('ok');
+  const channel = { on: channelOn, subscribe: channelSubscribe };
+  const createChannel = vi.fn();
   let repository: SupabaseCashClosureRepository;
 
   beforeEach(() => {
     vi.clearAllMocks();
+    channelOn.mockReturnValue(channel);
+    channelSubscribe.mockReturnValue(channel);
+    createChannel.mockReturnValue(channel);
     TestBed.configureTestingModule({
       providers: [
         SupabaseCashClosureRepository,
-        { provide: SUPABASE, useValue: { from, rpc, auth: { getUser } } },
+        {
+          provide: SUPABASE,
+          useValue: { from, rpc, auth: { getUser }, channel: createChannel, removeChannel },
+        },
       ],
     });
     repository = TestBed.inject(SupabaseCashClosureRepository);
@@ -49,6 +60,51 @@ describe('SupabaseCashClosureRepository', () => {
     await expect(repository.listActiveCollectors()).resolves.toEqual([
       { id: 'collector-1', fullName: 'Pedro Castillo' },
     ]);
+  });
+
+  it('counts pending expenses without fetching their financial details', async () => {
+    from.mockReturnValueOnce(chain({ data: null, error: null, count: 2 }));
+
+    await expect(repository.countPendingExpenses()).resolves.toBe(2);
+    expect(from).toHaveBeenCalledWith('cash_expenses');
+  });
+
+  it('subscribes to expense changes and removes the channel on cleanup', () => {
+    const onChange = vi.fn();
+    const onStatus = vi.fn();
+
+    const unsubscribe = repository.subscribeToExpenseChanges('admin-1', onChange, onStatus);
+
+    expect(createChannel).toHaveBeenCalledWith('cash-expenses:admin-1');
+    expect(channelOn).toHaveBeenCalledWith(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'cash_expenses' },
+      expect.any(Function),
+    );
+
+    const realtimeCallback = channelOn.mock.calls[0]?.[2] as
+      | ((payload: {
+          eventType: 'INSERT';
+          new: { business_date: string; status: 'pending' };
+        }) => void)
+      | undefined;
+    realtimeCallback?.({
+      eventType: 'INSERT',
+      new: { business_date: '2026-12-29', status: 'pending' },
+    });
+    expect(onChange).toHaveBeenCalledWith({
+      eventType: 'INSERT',
+      businessDate: '2026-12-29',
+      status: 'pending',
+    });
+
+    const statusCallback = channelSubscribe.mock.calls[0]?.[0] as
+      ((status: 'SUBSCRIBED') => void) | undefined;
+    statusCallback?.('SUBSCRIBED');
+    expect(onStatus).toHaveBeenCalledWith('SUBSCRIBED');
+
+    unsubscribe();
+    expect(removeChannel).toHaveBeenCalledWith(channel);
   });
 
   it('maps a full breakdown, closure, and expenses for a collector day', async () => {
@@ -344,6 +400,45 @@ describe('SupabaseCashClosureRepository', () => {
       p_business_date: '2026-10-25',
       p_amount: 1000,
       p_notes: 'Apertura',
+    });
+  });
+
+  it('updates an opening float via RPC with an audit reason', async () => {
+    rpc.mockResolvedValue({ data: [{}], error: null });
+
+    await repository.updateOpening({
+      collectorId: 'collector-1',
+      businessDate: '2026-10-25',
+      amount: 1250,
+      reason: 'Corrección por error de digitación',
+    });
+
+    expect(rpc).toHaveBeenCalledWith('update_cash_opening', {
+      p_collector_id: 'collector-1',
+      p_business_date: '2026-10-25',
+      p_amount: 1250,
+      p_reason: 'Corrección por error de digitación',
+    });
+  });
+
+  it('explains why opening edits are blocked after closure submission', async () => {
+    rpc.mockResolvedValue({
+      data: null,
+      error: {
+        code: '22023',
+        message: 'Opening float cannot be edited after cash closure submission',
+      },
+    });
+
+    await expect(
+      repository.updateOpening({
+        collectorId: 'collector-1',
+        businessDate: '2026-10-25',
+        amount: 1250,
+        reason: 'Corrección por digitación',
+      }),
+    ).rejects.toMatchObject({
+      message: 'La apertura solo puede editarse antes de enviar el cierre del cobrador.',
     });
   });
 

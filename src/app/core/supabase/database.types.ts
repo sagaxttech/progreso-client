@@ -1616,6 +1616,21 @@ export type Database = {
           expected_cash: number;
         }[];
       };
+      update_cash_opening: {
+        Args: {
+          p_amount: number;
+          p_business_date: string;
+          p_collector_id: string;
+          p_reason: string;
+        };
+        Returns: {
+          amount: number;
+          business_date: string;
+          cash_movement_id: string;
+          collector_id: string;
+          expected_cash: number;
+        }[];
+      };
       register_payment: {
         Args: {
           p_amount: number;

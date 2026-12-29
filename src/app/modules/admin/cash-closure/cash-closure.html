@@ -102,7 +102,12 @@
               </p>
             </div>
             <div class="flex flex-wrap gap-2">
-              @if (canRegisterOpening()) {
+              @if (
+                canRegisterOpening() ||
+                (day.breakdown.openingAmount > 0 &&
+                  access.can('cash_closure.submit') &&
+                  canManageOpening(day))
+              ) {
                 <button
                   pButton
                   size="small"
@@ -110,7 +115,8 @@
                   variant="outlined"
                   (click)="openOpeningDialog()"
                 >
-                  <i class="pi pi-wallet"></i> Registrar apertura
+                  <i class="pi pi-wallet"></i>
+                  {{ day.breakdown.openingAmount > 0 ? 'Editar apertura' : 'Registrar apertura' }}
                 </button>
               }
               @if (canVoidOpening()) {
@@ -522,7 +528,7 @@
 <!-- Opening dialog -->
 @defer (when openingDialogVisible()) {
   <p-dialog
-    header="Registrar apertura"
+    [header]="isEditingOpening() ? 'Editar apertura' : 'Registrar apertura'"
     [modal]="true"
     [visible]="openingDialogVisible()"
     (visibleChange)="openingDialogVisible.set($event)"
@@ -544,33 +550,72 @@
         {{ store.businessDate() | esDate: 'weekday' }}. Sigue siendo dinero de la empresa bajo su
         responsabilidad.
       </p>
-      <div>
-        <label for="opening-amount" class="mb-2 block text-sm font-medium text-color">Monto</label>
-        <p-inputnumber
-          inputId="opening-amount"
-          [formField]="openingForm.amount"
-          mode="currency"
-          currency="PEN"
-          locale="es-PE"
-          styleClass="w-full"
-        />
-        @if (openingForm.amount().touched() && openingForm.amount().invalid()) {
-          <small class="mt-1 block text-red-600">{{
-            openingForm.amount().errors()[0]?.message
-          }}</small>
-        }
-      </div>
-      <div>
-        <label for="opening-notes" class="mb-2 block text-sm font-medium text-color"
-          >Nota (opcional)</label
-        >
-        <input
-          id="opening-notes"
-          pInputText
-          [formField]="openingForm.notes"
-          class="w-full rounded-md border border-surface px-3 py-2.5 text-color outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 dark:bg-surface-950"
-        />
-      </div>
+      @if (isEditingOpening()) {
+        <div>
+          <label for="opening-edit-amount" class="mb-2 block text-sm font-medium text-color"
+            >Monto</label
+          >
+          <p-inputnumber
+            inputId="opening-edit-amount"
+            [formField]="openingEditForm.amount"
+            mode="currency"
+            currency="PEN"
+            locale="es-PE"
+            styleClass="w-full"
+          />
+          @if (openingEditForm.amount().touched() && openingEditForm.amount().invalid()) {
+            <small class="mt-1 block text-red-600">{{
+              openingEditForm.amount().errors()[0]?.message
+            }}</small>
+          }
+        </div>
+        <div>
+          <label for="opening-edit-reason" class="mb-2 block text-sm font-medium text-color"
+            >Motivo de la corrección</label
+          >
+          <input
+            id="opening-edit-reason"
+            pInputText
+            [formField]="openingEditForm.reason"
+            class="w-full rounded-md border border-surface px-3 py-2.5 text-color outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 dark:bg-surface-950"
+          />
+          @if (openingEditForm.reason().touched() && openingEditForm.reason().invalid()) {
+            <small class="mt-1 block text-red-600">{{
+              openingEditForm.reason().errors()[0]?.message
+            }}</small>
+          }
+        </div>
+      } @else {
+        <div>
+          <label for="opening-amount" class="mb-2 block text-sm font-medium text-color"
+            >Monto</label
+          >
+          <p-inputnumber
+            inputId="opening-amount"
+            [formField]="openingForm.amount"
+            mode="currency"
+            currency="PEN"
+            locale="es-PE"
+            styleClass="w-full"
+          />
+          @if (openingForm.amount().touched() && openingForm.amount().invalid()) {
+            <small class="mt-1 block text-red-600">{{
+              openingForm.amount().errors()[0]?.message
+            }}</small>
+          }
+        </div>
+        <div>
+          <label for="opening-notes" class="mb-2 block text-sm font-medium text-color"
+            >Nota (opcional)</label
+          >
+          <input
+            id="opening-notes"
+            pInputText
+            [formField]="openingForm.notes"
+            class="w-full rounded-md border border-surface px-3 py-2.5 text-color outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 dark:bg-surface-950"
+          />
+        </div>
+      }
       <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         <button
           pButton
@@ -586,14 +631,17 @@
           pButton
           type="submit"
           class="w-full sm:w-auto"
-          [disabled]="store.saving() || openingForm().invalid()"
+          [disabled]="
+            store.saving() ||
+            (isEditingOpening() ? openingEditForm().invalid() : openingForm().invalid())
+          "
         >
           @if (store.saving()) {
             <i class="pi pi-spin pi-spinner"></i>
           } @else {
             <i class="pi pi-check"></i>
           }
-          Guardar
+          {{ isEditingOpening() ? 'Guardar cambios' : 'Guardar' }}
         </button>
       </div>
     </form>
