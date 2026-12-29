@@ -1,6 +1,11 @@
+import '@angular/common/locales/global/es-PE';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { CollectorCashDay } from '../../../core/models/cash-closure.model';
+import { MessageService } from 'primeng/api';
+import { emptyCashDayBreakdown } from '../../../core/calculations/cash-closure-calculations';
+import { AccessPermission } from '../../../core/models/access-control.model';
+import { CashClosure, CollectorCashDay } from '../../../core/models/cash-closure.model';
+import { VoidReasonCode } from '../../../core/models/void-reason.model';
 import { AccessControlService } from '../../../core/services/access-control.service';
 import AdminCashClosure from './cash-closure';
 import { CashClosureStore } from './cash-closure.store';
@@ -29,6 +34,7 @@ describe('AdminCashClosure register-expense operationId lifecycle', () => {
 
     TestBed.configureTestingModule({
       providers: [
+        MessageService,
         { provide: CashClosureStore, useValue: store },
         { provide: AccessControlService, useValue: { can: () => true } },
       ],
@@ -90,5 +96,206 @@ describe('AdminCashClosure register-expense operationId lifecycle', () => {
     expect(next).not.toBe(retried);
     expect(reopened).toMatch(UUID_V4);
     expect(reopened).not.toBe(next);
+  });
+});
+
+interface OpeningVoidPage {
+  canRegisterOpening(): boolean;
+  canVoidOpening(): boolean;
+  isSundayBusinessDate(): boolean;
+  closureDifference(): number;
+  voidOpeningPreview(): {
+    expectedBefore: number;
+    expectedAfter: number;
+    differenceAfter: number | null;
+  } | null;
+  voidOpeningDialogVisible(): boolean;
+  voidOpeningModel: { set(value: { reasonCode: VoidReasonCode | ''; customReason: string }): void };
+  openVoidOpeningDialog(): void;
+  submitVoidOpening(): void;
+}
+
+describe('AdminCashClosure opening void', () => {
+  const voidOpening = vi.fn<CashClosureStore['voidOpening']>();
+
+  function cashDay(openingAmount: number, closure: CashClosure | null = null): CollectorCashDay {
+    return {
+      collectorId: 'collector-1',
+      collectorName: 'Miguel Prueba',
+      businessDate: '2026-12-27',
+      breakdown: { ...emptyCashDayBreakdown('collector-1', '2026-12-27'), openingAmount },
+      closure,
+      expenses: [],
+      loans: [],
+    };
+  }
+
+  function cashClosure(
+    status: CashClosure['status'],
+    deliveredAmount: number,
+    differenceAmount: number,
+  ): CashClosure {
+    return {
+      id: 'closure-1',
+      collectorId: 'collector-1',
+      businessDate: '2026-12-27',
+      expectedAmount: deliveredAmount - differenceAmount,
+      deliveredAmount,
+      differenceAmount,
+      status,
+      observation: null,
+      submittedAt: status === 'draft' ? null : '2026-12-27T23:00:00Z',
+      validatedAt: status === 'validated' ? '2026-12-28T13:00:00Z' : null,
+      validatedBy: status === 'validated' ? 'admin-1' : null,
+    };
+  }
+
+  function createComponent(options: {
+    day: CollectorCashDay;
+    expectedCash?: number;
+    denied?: AccessPermission[];
+  }) {
+    const denied = options.denied ?? [];
+    const store = {
+      businessDate: signal('2026-12-27'),
+      selectedDay: signal<CollectorCashDay | null>(options.day),
+      selectedExpectedCash: signal(options.expectedCash ?? 0),
+      saving: signal(false),
+      error: signal<string | null>(null),
+      load: vi.fn().mockResolvedValue(undefined),
+      clearError: vi.fn(),
+      voidOpening,
+    };
+
+    TestBed.configureTestingModule({
+      providers: [
+        MessageService,
+        { provide: CashClosureStore, useValue: store },
+        {
+          provide: AccessControlService,
+          useValue: { can: (permission: AccessPermission) => !denied.includes(permission) },
+        },
+      ],
+    });
+    TestBed.overrideComponent(AdminCashClosure, {
+      set: { template: '', imports: [] },
+    });
+
+    const fixture = TestBed.createComponent(AdminCashClosure);
+    const toast = vi.spyOn(fixture.debugElement.injector.get(MessageService), 'add');
+    return { store, toast, page: fixture.componentInstance as unknown as OpeningVoidPage };
+  }
+
+  beforeEach(() => voidOpening.mockReset());
+
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('voids the opening with the label of the chosen reason and confirms it', async () => {
+    voidOpening.mockResolvedValue(true);
+    const { page, toast } = createComponent({ day: cashDay(1500), expectedCash: 1500 });
+
+    page.openVoidOpeningDialog();
+    page.voidOpeningModel.set({ reasonCode: 'opening_wrong_date', customReason: '' });
+    page.submitVoidOpening();
+
+    await vi.waitFor(() => expect(page.voidOpeningDialogVisible()).toBe(false));
+    expect(voidOpening).toHaveBeenCalledTimes(1);
+    expect(voidOpening).toHaveBeenCalledWith({
+      collectorId: 'collector-1',
+      reason: 'Apertura registrada en la fecha equivocada',
+    });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({ severity: 'success', summary: 'Apertura anulada' }),
+    );
+  });
+
+  it('does not void while the "Otro" reason has fewer than 5 characters', async () => {
+    voidOpening.mockResolvedValue(true);
+    const { page } = createComponent({ day: cashDay(1500), expectedCash: 1500 });
+
+    page.openVoidOpeningDialog();
+    page.voidOpeningModel.set({ reasonCode: 'other', customReason: ' abc ' });
+    page.submitVoidOpening();
+    await new Promise((resolve) => setTimeout(resolve));
+
+    expect(voidOpening).not.toHaveBeenCalled();
+    expect(page.voidOpeningDialogVisible()).toBe(true);
+
+    page.voidOpeningModel.set({ reasonCode: 'other', customReason: ' Se cargó dos veces ' });
+    page.submitVoidOpening();
+
+    await vi.waitFor(() =>
+      expect(voidOpening).toHaveBeenCalledWith({
+        collectorId: 'collector-1',
+        reason: 'Se cargó dos veces',
+      }),
+    );
+  });
+
+  const visibilityCases: {
+    scenario: string;
+    day: CollectorCashDay;
+    denied: AccessPermission[];
+    canVoid: boolean;
+    canRegister: boolean;
+  }[] = [
+    {
+      scenario: 'opening registered',
+      day: cashDay(1500),
+      denied: [],
+      canVoid: true,
+      canRegister: false,
+    },
+    { scenario: 'no opening yet', day: cashDay(0), denied: [], canVoid: false, canRegister: true },
+    {
+      scenario: 'validated day',
+      day: cashDay(1500, cashClosure('validated', 0, -1500)),
+      denied: [],
+      canVoid: false,
+      canRegister: false,
+    },
+    {
+      scenario: 'user without cash_closure.validate',
+      day: cashDay(1500),
+      denied: ['cash_closure.validate'],
+      canVoid: false,
+      canRegister: false,
+    },
+  ];
+
+  it.each(visibilityCases)(
+    '$scenario: void $canVoid, register $canRegister',
+    ({ day, denied, canVoid, canRegister }) => {
+      const { page } = createComponent({ day, denied });
+
+      expect(page.canVoidOpening()).toBe(canVoid);
+      expect(page.canRegisterOpening()).toBe(canRegister);
+    },
+  );
+
+  it('previews the expected cash after the void and the difference of a submitted closure', () => {
+    // differenceAmount was stored when the closure was sent; the screen recomputes it.
+    const { page, store } = createComponent({
+      day: cashDay(1500, cashClosure('submitted', 120, -1450)),
+      expectedCash: 1620,
+    });
+
+    expect(page.closureDifference()).toBe(-1500);
+    expect(page.voidOpeningPreview()).toEqual({
+      expectedBefore: 1620,
+      expectedAfter: 120,
+      differenceAfter: 0,
+    });
+
+    store.selectedDay.set(cashDay(1500, cashClosure('draft', 0, 0)));
+    expect(page.voidOpeningPreview()?.differenceAfter).toBeNull();
+  });
+
+  it('flags a Sunday business date', () => {
+    const { page, store } = createComponent({ day: cashDay(0) });
+
+    expect(page.isSundayBusinessDate()).toBe(true);
+    store.businessDate.set('2026-12-28');
+    expect(page.isSundayBusinessDate()).toBe(false);
   });
 });

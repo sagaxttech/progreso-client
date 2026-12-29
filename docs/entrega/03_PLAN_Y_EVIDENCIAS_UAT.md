@@ -550,7 +550,7 @@ Los códigos de requisito son referencias internas de este plan y no sustituyen 
 3. Buscar un cliente y usar cada filtro de cobranza.
 4. Cambiar el orden y recorrer la paginación.
 5. Abrir un cliente desde su tarjeta.
-6. Registrar un pago que termine de pagar un préstamo y comparar **Cobrado** con lo cobrado en efectivo y por Yape, Plin o transferencia en **Cierre de caja**.
+6. Registrar un pago que termine de pagar un préstamo y comparar **Cobrado** con lo cobrado en efectivo y por Yape Company o transferencia en **Cierre de caja**.
 
 **Resultado esperado:** la vista prioriza la cartera propia, los totales y contadores cambian coherentemente con los filtros y el detalle corresponde al cliente elegido. **Cobrado** coincide con lo cobrado en efectivo y digital del cierre de caja, también después de un pago que termina o renueva un préstamo, y la meta del día no baja. Si ese día hubo una renovación que incorpora saldo, el total cobrado del cierre es mayor por ese saldo.
 

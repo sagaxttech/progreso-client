@@ -1,5 +1,6 @@
 import { CashDayBreakdown, CashDayLoan } from '../models/cash-closure.model';
 import {
+  calculateClosureDifference,
   calculateExpectedCash,
   calculateTotalCollected,
   emptyCashDayBreakdown,
@@ -160,5 +161,23 @@ describe('cash closure calculations', () => {
 
     expect(calculateExpectedCash(day)).toBe(0);
     expect(calculateTotalCollected(day)).toBe(100);
+  });
+
+  it('recomputes the difference of a submitted closure when the expected cash changes', () => {
+    // Submitted with S/ 1,580 expected; voiding a S/ 1,500 opening leaves S/ 80 expected.
+    const submitted = {
+      status: 'submitted' as const,
+      deliveredAmount: 80.1,
+      differenceAmount: -1499.9,
+    };
+
+    expect(calculateClosureDifference(submitted, 80)).toBe(0.1);
+    expect(calculateClosureDifference(submitted, 230.3)).toBe(-150.2);
+  });
+
+  it('keeps the difference a closure was validated with', () => {
+    const validated = { status: 'validated' as const, deliveredAmount: 230, differenceAmount: -5 };
+
+    expect(calculateClosureDifference(validated, 230)).toBe(-5);
   });
 });

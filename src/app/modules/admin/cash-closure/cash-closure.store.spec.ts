@@ -101,6 +101,7 @@ describe('CashClosureStore', () => {
     getOwnDay: ReturnType<typeof vi.fn<CashClosureRepository['getOwnDay']>>;
     listDay: ReturnType<typeof vi.fn<CashClosureRepository['listDay']>>;
     registerOpening: ReturnType<typeof vi.fn<CashClosureRepository['registerOpening']>>;
+    voidOpening: ReturnType<typeof vi.fn<CashClosureRepository['voidOpening']>>;
     requestExpense: ReturnType<typeof vi.fn<CashClosureRepository['requestExpense']>>;
     registerExpense: ReturnType<typeof vi.fn<CashClosureRepository['registerExpense']>>;
     reviewExpense: ReturnType<typeof vi.fn<CashClosureRepository['reviewExpense']>>;
@@ -114,6 +115,7 @@ describe('CashClosureStore', () => {
       getOwnDay: vi.fn(),
       listDay: vi.fn().mockResolvedValue([dayA, dayB]),
       registerOpening: vi.fn(),
+      voidOpening: vi.fn(),
       requestExpense: vi.fn(),
       registerExpense: vi.fn(),
       reviewExpense: vi.fn(),
@@ -243,6 +245,50 @@ describe('CashClosureStore', () => {
     expect(store.error()).toBe('Ya se registró la apertura de este cobrador para esta fecha.');
   });
 
+  it('voids the opening float of the selected date and reloads', async () => {
+    const voidedDayA: CollectorCashDay = {
+      ...dayA,
+      breakdown: { ...dayA.breakdown, openingAmount: 0 },
+    };
+    repository.voidOpening.mockResolvedValue(undefined);
+    store.setBusinessDate('2026-12-27');
+    await settle();
+    repository.listDay.mockResolvedValueOnce([voidedDayA, dayB]);
+
+    const result = await store.voidOpening({
+      collectorId: 'collector-1',
+      reason: 'Apertura registrada por error',
+    });
+
+    expect(result).toBe(true);
+    expect(repository.voidOpening).toHaveBeenCalledWith({
+      collectorId: 'collector-1',
+      reason: 'Apertura registrada por error',
+      businessDate: '2026-12-27',
+    });
+    expect(repository.listDay).toHaveBeenLastCalledWith('2026-12-27');
+    expect(store.days()).toEqual([voidedDayA, dayB]);
+  });
+
+  it('sets an error when voiding an opening float fails', async () => {
+    repository.voidOpening.mockRejectedValue(
+      new AppError(
+        'VALIDATION',
+        'No se puede anular la apertura: el cierre de ese día ya fue validado.',
+      ),
+    );
+
+    const result = await store.voidOpening({
+      collectorId: 'collector-1',
+      reason: 'Apertura registrada por error',
+    });
+
+    expect(result).toBe(false);
+    expect(store.error()).toBe(
+      'No se puede anular la apertura: el cierre de ese día ya fue validado.',
+    );
+  });
+
   it('reviews (approves) an expense and reloads', async () => {
     const reviewedDayA: CollectorCashDay = {
       ...dayA,
@@ -344,6 +390,12 @@ describe('CashClosureStore', () => {
       message: 'La apertura se registró, pero no se pudo actualizar la información.',
     },
     {
+      action: 'voidOpening',
+      write: (target: CashClosureStore) =>
+        target.voidOpening({ collectorId: 'collector-1', reason: 'Apertura registrada por error' }),
+      message: 'La apertura se anuló, pero no se pudo actualizar la información.',
+    },
+    {
       action: 'registerExpense',
       write: (target: CashClosureStore) =>
         target.registerExpense({
@@ -367,6 +419,7 @@ describe('CashClosureStore', () => {
     },
   ])('reports $action as saved when only the reload fails', async ({ write, message }) => {
     repository.registerOpening.mockResolvedValue(undefined);
+    repository.voidOpening.mockResolvedValue(undefined);
     repository.registerExpense.mockResolvedValue(undefined);
     repository.reviewExpense.mockResolvedValue(undefined);
     repository.validateClosure.mockResolvedValue(undefined);

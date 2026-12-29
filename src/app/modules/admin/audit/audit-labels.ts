@@ -52,6 +52,8 @@ const ACTION_LABELS: Labels = {
   cash_closure_validated: 'Cierre de caja validado',
   cash_closure_updated: 'Cierre de caja actualizado',
   cash_movement_updated: 'Movimiento de caja actualizado',
+  cash_opening_registered: 'Apertura de caja registrada',
+  cash_opening_voided: 'Apertura de caja anulada',
   expense_requested: 'Gasto solicitado',
   expense_approved: 'Gasto aprobado',
   expense_rejected: 'Gasto rechazado',
@@ -230,6 +232,18 @@ const DIRECTION_LABELS: Record<Enums['cash_direction'], string> = {
   outflow: 'Egreso',
 };
 
+/** `cash_movements.movement_type` is free text: these are every value the RPCs write. */
+const MOVEMENT_TYPE_LABELS: Labels = {
+  opening_float: 'Apertura de caja',
+  opening_float_voided: 'Apertura anulada',
+  collection: 'Cobro',
+  payment_void: 'Anulación de pago',
+  loan_disbursement: 'Desembolso de préstamo',
+  loan_void: 'Devolución por préstamo anulado',
+  operating_expense: 'Gasto operativo',
+  allowance: 'Viático',
+};
+
 const REQUEST_TYPE_LABELS: Record<Enums['correction_request_type'], string> = {
   edit_loan: 'Edición de préstamo',
   void_loan: 'Anulación de préstamo',
@@ -238,7 +252,7 @@ const REQUEST_TYPE_LABELS: Record<Enums['correction_request_type'], string> = {
 
 const PAYMENT_METHOD_LABELS: Labels = {
   cash: 'Efectivo',
-  yape: 'Yape',
+  yape: 'Yape Company',
   plin: 'Plin',
   transfer: 'Transferencia',
 };
@@ -406,6 +420,8 @@ function enumLabels(field: string, category?: AuditCategory): Labels | null {
       return EXPENSE_CATEGORY_LABELS;
     case 'direction':
       return DIRECTION_LABELS;
+    case 'movement_type':
+      return MOVEMENT_TYPE_LABELS;
     case 'request_type':
       return REQUEST_TYPE_LABELS;
     case 'payment_method':

@@ -7,6 +7,10 @@ export type VoidReasonCode =
   | 'loan_wrong_customer'
   | 'loan_terms_error'
   | 'loan_not_disbursed'
+  | 'opening_created_error'
+  | 'opening_wrong_date'
+  | 'opening_wrong_collector'
+  | 'opening_amount_error'
   | 'other';
 
 export interface VoidReasonOption {
@@ -33,7 +37,19 @@ export const LOAN_VOID_REASON_OPTIONS: VoidReasonOption[] = [
   { label: 'Otro', value: 'other' },
 ];
 
-const ALL_VOID_REASON_OPTIONS = [...PAYMENT_VOID_REASON_OPTIONS, ...LOAN_VOID_REASON_OPTIONS];
+export const OPENING_VOID_REASON_OPTIONS: VoidReasonOption[] = [
+  { label: 'Apertura registrada por error', value: 'opening_created_error' },
+  { label: 'Apertura registrada en la fecha equivocada', value: 'opening_wrong_date' },
+  { label: 'Apertura asignada al cobrador equivocado', value: 'opening_wrong_collector' },
+  { label: 'Monto de apertura incorrecto', value: 'opening_amount_error' },
+  { label: 'Otro', value: 'other' },
+];
+
+const ALL_VOID_REASON_OPTIONS = [
+  ...PAYMENT_VOID_REASON_OPTIONS,
+  ...LOAN_VOID_REASON_OPTIONS,
+  ...OPENING_VOID_REASON_OPTIONS,
+];
 
 export function resolveVoidReason(code: VoidReasonCode | '', customReason: string): string | null {
   if (code === 'other') {

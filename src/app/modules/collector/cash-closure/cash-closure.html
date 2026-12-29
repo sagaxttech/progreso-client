@@ -91,7 +91,7 @@
           </div>
           <div>
             <dt class="text-xs text-surface-500 dark:text-surface-400">
-              Cobrado por Yape/Plin/Transf.
+              Cobrado por Yape Company / Transferencia
             </dt>
             <dd class="mt-1 font-semibold text-surface-950 dark:text-surface-0">
               {{ summary.netDigitalCollected | penCurrency }}
@@ -190,10 +190,10 @@
             <dt class="text-xs text-surface-500 dark:text-surface-400">Diferencia</dt>
             <dd
               class="mt-1 font-bold"
-              [class.text-red-600]="day.closure.differenceAmount < 0"
-              [class.text-green-600]="day.closure.differenceAmount > 0"
+              [class.text-red-600]="closureDifference() < 0"
+              [class.text-green-600]="closureDifference() > 0"
             >
-              {{ day.closure.differenceAmount | penCurrency }}
+              {{ closureDifference() | penCurrency }}
             </dd>
           </div>
           <div class="col-span-2 sm:col-span-1">

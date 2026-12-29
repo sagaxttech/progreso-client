@@ -1773,6 +1773,13 @@ export type Database = {
           expected_amount: number;
         }[];
       };
+      void_cash_opening: {
+        Args: { p_business_date: string; p_collector_id: string; p_reason: string };
+        Returns: {
+          expected_cash: number;
+          voided_amount: number;
+        }[];
+      };
       void_payment: {
         Args: { p_payment_id: string; p_reason: string };
         Returns: {

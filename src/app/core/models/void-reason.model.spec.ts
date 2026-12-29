@@ -4,6 +4,9 @@ describe('void reasons', () => {
   it('resolves predefined reasons to their auditable label', () => {
     expect(resolveVoidReason('payment_duplicate', '')).toBe('Pago registrado por duplicado');
     expect(resolveVoidReason('loan_not_disbursed', '')).toBe('Desembolso no realizado');
+    expect(resolveVoidReason('opening_wrong_date', '')).toBe(
+      'Apertura registrada en la fecha equivocada',
+    );
   });
 
   it('requires and trims the explanation when Other is selected', () => {

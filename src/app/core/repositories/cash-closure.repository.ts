@@ -10,6 +10,7 @@ import {
   ReviewCashExpenseInput,
   SubmitCashClosureInput,
   ValidateCashClosureInput,
+  VoidCashOpeningInput,
 } from '../models/cash-closure.model';
 
 export interface CashClosureRepository {
@@ -22,6 +23,8 @@ export interface CashClosureRepository {
   listDay(businessDate: string): Promise<CollectorCashDay[]>;
 
   registerOpening(input: RegisterCashOpeningInput): Promise<void>;
+  /** Back office only: the opening stops counting in the expected cash and can be registered again. */
+  voidOpening(input: VoidCashOpeningInput): Promise<void>;
 
   requestExpense(input: RequestCashExpenseInput): Promise<CashExpense>;
   /** Back office only: the expense is approved at once and lowers the expected cash. */
