@@ -225,7 +225,7 @@ describe('buildLoanStatement', () => {
     expect(statement.installments.map((row) => row.number)).toEqual([1, 2, 3]);
     expect(statement.payments).toEqual([
       { number: 1, paidAt: '2026-11-21T15:30:00Z', amount: 40, methodLabel: 'Efectivo' },
-      { number: 2, paidAt: '2026-11-22T16:00:00Z', amount: 10, methodLabel: 'Yape' },
+      { number: 2, paidAt: '2026-11-22T16:00:00Z', amount: 10, methodLabel: 'Yape Company' },
     ]);
   });
 

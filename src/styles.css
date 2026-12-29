@@ -360,8 +360,10 @@ a {
   background-size: 100% 3.5rem;
 }
 
+/* backwards, not both: a fill that outlives the animation keeps the screen in its own stacking
+   context, which hides its toasts and dialog masks behind the top bar. */
 .app-content > * {
-  animation: cp-content-in 240ms ease-out both;
+  animation: cp-content-in 240ms ease-out backwards;
 }
 
 .dashboard-page {

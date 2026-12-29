@@ -21,25 +21,37 @@ import { SelectModule } from 'primeng/select';
 import { SkeletonModule } from 'primeng/skeleton';
 import { TagModule } from 'primeng/tag';
 import {
+  calculateClosureDifference,
   calculateExpectedCash,
   summarizeCashDay,
   summarizeDayLoans,
 } from '../../../core/calculations/cash-closure-calculations';
-import { parseDateValue, toIsoDateLima } from '../../../core/calculations/date-time';
+import { isSundayDate, parseDateValue, toIsoDateLima } from '../../../core/calculations/date-time';
+import { roundMoney } from '../../../core/calculations/money';
 import { newOperationId } from '../../../core/calculations/operation-id';
 import {
   CashExpense,
   CashExpenseCategory,
   CollectorCashDay,
 } from '../../../core/models/cash-closure.model';
+import {
+  OPENING_VOID_REASON_OPTIONS,
+  resolveVoidReason,
+  VoidReasonCode,
+} from '../../../core/models/void-reason.model';
 import { EsDate } from '../../../shared/pipes/es-date';
-import { PenCurrency } from '../../../shared/pipes/pen-currency';
+import { formatPen, PenCurrency } from '../../../shared/pipes/pen-currency';
 import { CashClosureStore } from './cash-closure.store';
 import { AccessControlService } from '../../../core/services/access-control.service';
 
 interface OpeningFormModel {
   amount: number;
   notes: string;
+}
+
+interface VoidOpeningFormModel {
+  reasonCode: VoidReasonCode | '';
+  customReason: string;
 }
 
 interface ExpenseFormModel {
@@ -57,6 +69,7 @@ interface ValidateFormModel {
 }
 
 const emptyOpeningModel = (): OpeningFormModel => ({ amount: 0, notes: '' });
+const emptyVoidOpeningModel = (): VoidOpeningFormModel => ({ reasonCode: '', customReason: '' });
 const emptyExpenseModel = (): ExpenseFormModel => ({
   category: 'other',
   amount: 0,
@@ -91,7 +104,6 @@ const CATEGORY_OPTIONS: Array<{ label: string; value: CashExpenseCategory }> = [
     SkeletonModule,
     TagModule,
   ],
-  providers: [MessageService],
   templateUrl: './cash-closure.html',
 })
 export default class AdminCashClosure {
@@ -109,6 +121,20 @@ export default class AdminCashClosure {
   protected readonly openingForm = form(this.openingModel, (path) => {
     min(path.amount, 0.01, { message: 'El monto debe ser mayor que cero.' });
     maxLength(path.notes, 300, { message: 'La nota no puede superar 300 caracteres.' });
+  });
+
+  // Void-opening dialog: the opening stops counting in the expected cash but stays audited.
+  protected readonly openingVoidReasonOptions = OPENING_VOID_REASON_OPTIONS;
+  protected readonly voidOpeningDialogVisible = signal(false);
+  protected readonly voidOpeningModel = signal<VoidOpeningFormModel>(emptyVoidOpeningModel());
+  protected readonly voidOpeningForm = form(this.voidOpeningModel, (path) => {
+    required(path.reasonCode, { message: 'Selecciona un motivo.' });
+    maxLength(path.customReason, 1000, { message: 'El motivo no puede superar 1000 caracteres.' });
+    validate(path.customReason, ({ valueOf }) =>
+      valueOf(path.reasonCode) === 'other' && valueOf(path.customReason).trim().length < 5
+        ? { kind: 'required', message: 'Explica el motivo en al menos 5 caracteres.' }
+        : undefined,
+    );
   });
 
   // Reject-expense dialog (approve happens directly from the list).
@@ -165,6 +191,45 @@ export default class AdminCashClosure {
     const day = this.store.selectedDay();
     return day ? summarizeDayLoans(day.loans) : null;
   });
+  protected readonly closureDifference = computed(() => {
+    const closure = this.store.selectedDay()?.closure;
+    return closure ? calculateClosureDifference(closure, this.store.selectedExpectedCash()) : 0;
+  });
+  protected readonly isSundayBusinessDate = computed(() => isSundayDate(this.store.businessDate()));
+  // A second opening or any change to a validated day is rejected by the database anyway.
+  protected readonly canRegisterOpening = computed(() => {
+    const day = this.store.selectedDay();
+    return (
+      !!day &&
+      day.breakdown.openingAmount === 0 &&
+      day.closure?.status !== 'validated' &&
+      this.access.can('cash_closure.submit')
+    );
+  });
+  protected readonly canVoidOpening = computed(() => {
+    const day = this.store.selectedDay();
+    return (
+      !!day &&
+      day.breakdown.openingAmount > 0 &&
+      day.closure?.status !== 'validated' &&
+      this.access.can('cash_closure.validate')
+    );
+  });
+  protected readonly voidOpeningPreview = computed(() => {
+    const day = this.store.selectedDay();
+    if (!day) return null;
+    const expectedAfter = roundMoney(
+      this.store.selectedExpectedCash() - day.breakdown.openingAmount,
+    );
+    return {
+      expectedBefore: this.store.selectedExpectedCash(),
+      expectedAfter,
+      differenceAfter:
+        day.closure?.status === 'submitted'
+          ? calculateClosureDifference(day.closure, expectedAfter)
+          : null,
+    };
+  });
 
   constructor() {
     void this.store.load();
@@ -216,6 +281,35 @@ export default class AdminCashClosure {
           severity: 'success',
           summary: 'Apertura registrada',
           detail: `Se registró para ${day.collectorName}.`,
+        });
+      }
+    });
+  }
+
+  protected openVoidOpeningDialog(): void {
+    this.store.clearError();
+    this.voidOpeningModel.set(emptyVoidOpeningModel());
+    this.voidOpeningForm().reset();
+    this.voidOpeningDialogVisible.set(true);
+  }
+
+  protected submitVoidOpening(): void {
+    const day = this.store.selectedDay();
+    if (!day) return;
+    const amount = day.breakdown.openingAmount;
+
+    void submit(this.voidOpeningForm, async () => {
+      const model = this.voidOpeningModel();
+      const reason = resolveVoidReason(model.reasonCode, model.customReason);
+      if (!reason) return;
+
+      const ok = await this.store.voidOpening({ collectorId: day.collectorId, reason });
+      if (ok) {
+        this.voidOpeningDialogVisible.set(false);
+        this.messageService.add({
+          severity: 'success',
+          summary: 'Apertura anulada',
+          detail: `La apertura de ${formatPen(amount)} de ${day.collectorName} ya no cuenta en el efectivo esperado.`,
         });
       }
     });

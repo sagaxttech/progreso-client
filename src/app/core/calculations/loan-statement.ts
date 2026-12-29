@@ -27,7 +27,7 @@ const STATUS_LABELS: Record<LoanStatus, string> = {
 
 const PAYMENT_METHOD_LABELS: Record<string, string> = {
   cash: 'Efectivo',
-  yape: 'Yape',
+  yape: 'Yape Company',
   plin: 'Plin',
   transfer: 'Transferencia',
 };

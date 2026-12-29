@@ -369,6 +369,74 @@ describe('SupabaseCashClosureRepository', () => {
     await expect(promise).rejects.toMatchObject({ message: expectedMessage });
   });
 
+  it('voids an opening float via RPC with the trimmed reason', async () => {
+    rpc.mockResolvedValue({ data: [{ voided_amount: 1500, expected_cash: 80 }], error: null });
+
+    await repository.voidOpening({
+      collectorId: 'collector-1',
+      businessDate: '2026-12-27',
+      reason: '  Apertura registrada por error  ',
+    });
+
+    expect(rpc).toHaveBeenCalledWith('void_cash_opening', {
+      p_collector_id: 'collector-1',
+      p_business_date: '2026-12-27',
+      p_reason: 'Apertura registrada por error',
+    });
+  });
+
+  it.each([
+    [
+      '42501',
+      'Required access permission is missing',
+      'AUTH_UNAUTHORIZED',
+      'No tienes permiso para anular aperturas.',
+    ],
+    [
+      '42501',
+      'Only administrators or supervisors may void an opening float',
+      'AUTH_UNAUTHORIZED',
+      'No tienes permiso para anular aperturas.',
+    ],
+    [
+      '22023',
+      'Void reason must contain between 5 and 1000 characters',
+      'VALIDATION',
+      'Escribe el motivo de la anulación (entre 5 y 1000 caracteres).',
+    ],
+    [
+      '22023',
+      'Cannot void an opening once the cash closure has been validated',
+      'VALIDATION',
+      'No se puede anular la apertura: el cierre de ese día ya fue validado.',
+    ],
+    [
+      'P0001',
+      'Cannot register cash movements once the cash closure has been validated',
+      'VALIDATION',
+      'No se puede anular la apertura: el cierre de ese día ya fue validado.',
+    ],
+    [
+      '22023',
+      'No opening float registered for this collector and date',
+      'VALIDATION',
+      'Ese día no tiene apertura registrada. Actualiza la pantalla: puede que ya se haya anulado.',
+    ],
+  ])(
+    'translates the void-opening error %s %s',
+    async (code, databaseMessage, expectedCode, expectedMessage) => {
+      rpc.mockResolvedValue({ data: null, error: { code, message: databaseMessage } });
+
+      const promise = repository.voidOpening({
+        collectorId: 'collector-1',
+        businessDate: '2026-12-27',
+        reason: 'Apertura registrada por error',
+      });
+
+      await expect(promise).rejects.toMatchObject({ code: expectedCode, message: expectedMessage });
+    },
+  );
+
   it('requests a cash expense via RPC and maps the pending result', async () => {
     rpc.mockResolvedValue({
       data: [

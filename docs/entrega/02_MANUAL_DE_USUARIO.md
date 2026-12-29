@@ -594,7 +594,7 @@ El supervisor comparte las pantallas operativas de administración, pero **no cr
 5. Seleccione la tarjeta del cliente o la acción de pago para abrir su detalle.
 6. Use la paginación para recorrer la lista completa.
 
-**Cobrado** suma todos los pagos vigentes que registró hoy, también el que termina de pagar un préstamo o se hace antes de renovarlo, y coincide con lo cobrado en efectivo y por Yape, Plin o transferencia en su cierre de caja. El total del cierre suma además el saldo anterior que un cliente pagó con una renovación, porque no es un pago registrado en la ruta. **Esperado** y **Cobrar hoy** no bajan durante el día: si un cliente paga hoy y termina o renueva su préstamo, sigue en la meta y aparece como **Pagó hoy**.
+**Cobrado** suma todos los pagos vigentes que registró hoy, también el que termina de pagar un préstamo o se hace antes de renovarlo, y coincide con lo cobrado en efectivo y por Yape Company o transferencia en su cierre de caja. El total del cierre suma además el saldo anterior que un cliente pagó con una renovación, porque no es un pago registrado en la ruta. **Esperado** y **Cobrar hoy** no bajan durante el día: si un cliente paga hoy y termina o renueva su préstamo, sigue en la meta y aparece como **Pagó hoy**.
 
 **Resultado esperado:** se muestra únicamente la cartera asignada al cobrador y se abre el cliente seleccionado.
 

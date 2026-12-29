@@ -119,6 +119,16 @@ export interface RegisterCashOpeningInput {
   notes: string;
 }
 
+/**
+ * Voids the opening float of a collector's cash day. The movement is kept with type
+ * `opening_float_voided` and the reason stays in Auditoría.
+ */
+export interface VoidCashOpeningInput {
+  collectorId: string;
+  businessDate: string;
+  reason: string;
+}
+
 export interface RequestCashExpenseInput {
   /** Omit when the authenticated collector requests their own expense. */
   collectorId?: string;

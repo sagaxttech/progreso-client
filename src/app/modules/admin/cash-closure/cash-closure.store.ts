@@ -7,6 +7,7 @@ import {
   RegisterCashExpenseInput,
   RegisterCashOpeningInput,
   ReviewCashExpenseInput,
+  VoidCashOpeningInput,
 } from '../../../core/models/cash-closure.model';
 import { CASH_CLOSURE_REPOSITORY } from '../../../core/repositories/cash-closure.repository';
 
@@ -76,6 +77,13 @@ export class CashClosureStore {
     return this.mutate(
       () => this.repository.registerOpening({ ...input, businessDate: this.businessDate() }),
       'La apertura se registró, pero no se pudo actualizar la información.',
+    );
+  }
+
+  async voidOpening(input: Omit<VoidCashOpeningInput, 'businessDate'>): Promise<boolean> {
+    return this.mutate(
+      () => this.repository.voidOpening({ ...input, businessDate: this.businessDate() }),
+      'La apertura se anuló, pero no se pudo actualizar la información.',
     );
   }
 

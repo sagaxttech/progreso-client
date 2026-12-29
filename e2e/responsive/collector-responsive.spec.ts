@@ -104,4 +104,32 @@ test.describe('pantallas del cobrador con una cartera real', () => {
     expect(errors.page).toEqual([]);
     expect(errors.console).toEqual([]);
   });
+
+  // The entry animation of a screen must not leave it in its own stacking context, which hid
+  // its toasts and dialog masks behind the top bar.
+  test('360 px: un diálogo abierto oscurece también la barra superior', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    const errors = await prepareResponsiveSmoke(page, collectorProfile);
+    await stubCollectorData(page);
+    await openScreen(
+      page,
+      screens.find((screen) => screen.path === '/cobrador/cierre-caja')!,
+    );
+
+    await page.getByRole('button', { name: 'Solicitar gasto' }).click();
+    await expect(page.getByRole('dialog', { name: 'Solicitar gasto' })).toBeVisible();
+
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const bar = document.querySelector('header.app-topbar')!.getBoundingClientRect();
+          const hit = document.elementFromPoint(bar.left + bar.width / 2, bar.top + bar.height / 2);
+          return hit?.closest('header') ? 'barra superior' : (hit?.className ?? '');
+        }),
+      )
+      .toContain('p-dialog-mask');
+
+    expect(errors.page).toEqual([]);
+    expect(errors.console).toEqual([]);
+  });
 });

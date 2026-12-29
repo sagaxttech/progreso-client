@@ -97,10 +97,12 @@
           >
             <div>
               <h2 class="text-lg font-semibold text-color">{{ day.collectorName }}</h2>
-              <p class="text-sm text-muted-color">Jornada del {{ store.businessDate() }}</p>
+              <p class="text-sm text-muted-color">
+                Jornada del {{ store.businessDate() | esDate: 'weekday' }}
+              </p>
             </div>
             <div class="flex flex-wrap gap-2">
-              @if (access.can('cash_closure.submit')) {
+              @if (canRegisterOpening()) {
                 <button
                   pButton
                   size="small"
@@ -109,6 +111,17 @@
                   (click)="openOpeningDialog()"
                 >
                   <i class="pi pi-wallet"></i> Registrar apertura
+                </button>
+              }
+              @if (canVoidOpening()) {
+                <button
+                  pButton
+                  size="small"
+                  severity="danger"
+                  variant="outlined"
+                  (click)="openVoidOpeningDialog()"
+                >
+                  <i class="pi pi-ban"></i> Anular apertura
                 </button>
               }
             </div>
@@ -156,7 +169,7 @@
                 <div
                   class="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 @min-[36ch]:block"
                 >
-                  <dt class="text-xs text-muted-color">Cobrado digital (Yape/Plin/Transf.)</dt>
+                  <dt class="text-xs text-muted-color">Cobrado por Yape Company / Transferencia</dt>
                   <dd class="m-0 font-semibold text-color @min-[36ch]:mt-1">
                     {{ summary.netDigitalCollected | penCurrency }}
                   </dd>
@@ -290,10 +303,10 @@
                   <dt class="text-xs text-muted-color">Diferencia</dt>
                   <dd
                     class="m-0 font-bold @min-[36ch]:mt-1"
-                    [class.text-red-600]="day.closure.differenceAmount < 0"
-                    [class.text-green-600]="day.closure.differenceAmount > 0"
+                    [class.text-red-600]="closureDifference() < 0"
+                    [class.text-green-600]="closureDifference() > 0"
                   >
-                    {{ day.closure.differenceAmount | penCurrency }}
+                    {{ closureDifference() | penCurrency }}
                   </dd>
                 </div>
                 <div class="@min-[36ch]:col-span-2">
@@ -520,8 +533,15 @@
       @if (store.error()) {
         <p-message severity="error" styleClass="w-full" role="alert">{{ store.error() }}</p-message>
       }
+      @if (isSundayBusinessDate()) {
+        <p-message severity="warn" styleClass="w-full">
+          Vas a registrar en un domingo ({{ store.businessDate() | esDate }}), día sin cobranza.
+          Confirma que sea la fecha correcta antes de guardar.
+        </p-message>
+      }
       <p class="text-sm text-muted-color">
-        Dinero entregado al cobrador al inicio del día. Sigue siendo dinero de la empresa bajo su
+        Dinero entregado a {{ store.selectedDay()?.collectorName }} al inicio de la jornada del
+        {{ store.businessDate() | esDate: 'weekday' }}. Sigue siendo dinero de la empresa bajo su
         responsabilidad.
       </p>
       <div>
@@ -580,6 +600,130 @@
   </p-dialog>
 }
 
+<!-- Void opening dialog -->
+@defer (when voidOpeningDialogVisible()) {
+  <p-dialog
+    header="Anular apertura"
+    [modal]="true"
+    [draggable]="false"
+    [visible]="voidOpeningDialogVisible()"
+    (visibleChange)="voidOpeningDialogVisible.set($event)"
+    [closable]="!store.saving()"
+    [closeOnEscape]="!store.saving()"
+    [breakpoints]="{ '640px': '100vw' }"
+    styleClass="w-[calc(100vw-1.5rem)] max-w-md"
+  >
+    @if (store.selectedDay(); as day) {
+      <form class="flex flex-col gap-4" (submit)="submitVoidOpening(); $event.preventDefault()">
+        @if (store.error()) {
+          <p-message severity="error" styleClass="w-full" role="alert">{{
+            store.error()
+          }}</p-message>
+        }
+        <dl class="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2 text-sm">
+          <dt class="text-muted-color">Cobrador</dt>
+          <dd class="m-0 break-words font-semibold text-color">{{ day.collectorName }}</dd>
+          <dt class="text-muted-color">Jornada</dt>
+          <dd class="m-0 font-semibold text-color">
+            {{ store.businessDate() | esDate: 'weekday' }}
+          </dd>
+          <dt class="text-muted-color">Apertura</dt>
+          <dd class="m-0 font-semibold tabular-nums text-color">
+            {{ day.breakdown.openingAmount | penCurrency }}
+          </dd>
+          @if (voidOpeningPreview(); as preview) {
+            <dt class="text-muted-color">Efectivo esperado</dt>
+            <dd class="m-0 tabular-nums text-color">
+              pasa de {{ preview.expectedBefore | penCurrency }} a
+              <strong>{{ preview.expectedAfter | penCurrency }}</strong>
+            </dd>
+            @if (preview.differenceAfter !== null) {
+              <dt class="text-muted-color">Diferencia del cierre enviado</dt>
+              <dd class="m-0 font-semibold tabular-nums text-color">
+                {{ preview.differenceAfter | penCurrency }}
+              </dd>
+            }
+          }
+        </dl>
+        <p class="m-0 text-sm text-muted-color">
+          La apertura deja de contar en el efectivo esperado. No se borra: queda en Auditoría con tu
+          nombre y el motivo. Después puedes registrar la apertura correcta.
+        </p>
+        <div>
+          <label for="void-opening-reason-code" class="mb-2 block text-sm font-medium text-color">
+            Motivo de la anulación
+          </label>
+          <p-select
+            inputId="void-opening-reason-code"
+            [formField]="voidOpeningForm.reasonCode"
+            [options]="openingVoidReasonOptions"
+            optionLabel="label"
+            optionValue="value"
+            placeholder="Selecciona un motivo"
+            appendTo="body"
+            styleClass="w-full"
+          />
+          @if (voidOpeningForm.reasonCode().touched() && voidOpeningForm.reasonCode().invalid()) {
+            <small class="mt-1 block text-red-600" role="alert">
+              {{ voidOpeningForm.reasonCode().errors()[0]?.message }}
+            </small>
+          }
+        </div>
+        @if (voidOpeningModel().reasonCode === 'other') {
+          <div>
+            <label
+              for="void-opening-custom-reason"
+              class="mb-2 block text-sm font-medium text-color"
+            >
+              Explica el motivo
+            </label>
+            <textarea
+              id="void-opening-custom-reason"
+              rows="3"
+              [formField]="voidOpeningForm.customReason"
+              class="w-full resize-y rounded-md border border-surface px-3 py-2.5 text-color outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 dark:bg-surface-950"
+            ></textarea>
+            @if (
+              voidOpeningForm.customReason().touched() && voidOpeningForm.customReason().invalid()
+            ) {
+              <small class="mt-1 block text-red-600" role="alert">
+                {{ voidOpeningForm.customReason().errors()[0]?.message }}
+              </small>
+            }
+          </div>
+        }
+        <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <button
+            pButton
+            type="button"
+            severity="secondary"
+            variant="text"
+            class="w-full sm:w-auto"
+            [disabled]="store.saving()"
+            (click)="voidOpeningDialogVisible.set(false)"
+          >
+            Cancelar
+          </button>
+          <button
+            pButton
+            type="submit"
+            severity="danger"
+            class="w-full sm:w-auto"
+            [disabled]="store.saving() || voidOpeningForm().invalid()"
+          >
+            @if (store.saving()) {
+              <i class="pi pi-spin pi-spinner"></i>
+            } @else {
+              <i class="pi pi-ban"></i>
+            }
+            Anular apertura
+          </button>
+        </div>
+      </form>
+    }
+  </p-dialog>
+}
+
 <!-- Register expense dialog -->
 @defer (when expenseDialogVisible()) {
   <p-dialog
@@ -595,9 +739,15 @@
       @if (store.error()) {
         <p-message severity="error" styleClass="w-full" role="alert">{{ store.error() }}</p-message>
       }
+      @if (isSundayBusinessDate()) {
+        <p-message severity="warn" styleClass="w-full">
+          Vas a registrar en un domingo ({{ store.businessDate() | esDate }}), día sin cobranza.
+          Confirma que sea la fecha correcta antes de guardar.
+        </p-message>
+      }
       <p class="text-sm text-muted-color">
         Queda aprobado al guardarlo y se descuenta del efectivo esperado de
-        {{ store.selectedDay()?.collectorName }} del {{ store.businessDate() }}.
+        {{ store.selectedDay()?.collectorName }} del {{ store.businessDate() | esDate: 'weekday' }}.
       </p>
       <div>
         <label for="expense-category" class="mb-2 block text-sm font-medium text-color"
